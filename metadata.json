@@ -1,0 +1,6 @@
+{
+  "name": "Vasco Academy Bangu — Painel Operacional",
+  "description": "Painel operacional da secretaria da escola de futebol Vasco Academy Bangu, complementar ao NexoControl: aulas experimentais, matrículas, uniformes, numeração de camisas, campeonatos e aniversariantes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

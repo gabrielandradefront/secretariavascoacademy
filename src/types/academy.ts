@@ -1,0 +1,267 @@
+export type Category =
+  | 'Sub 05'
+  | 'Sub 07'
+  | 'Sub 09'
+  | 'Sub 11'
+  | 'Sub 13'
+  | 'Sub 15'
+  | 'Sub 17';
+
+export const CATEGORIES: Category[] = [
+  'Sub 05',
+  'Sub 07',
+  'Sub 09',
+  'Sub 11',
+  'Sub 13',
+  'Sub 15',
+  'Sub 17',
+];
+
+export type ExtendedCategory = Category | 'Acima Sub 17';
+
+export type TrialStatus = 'Agendada' | 'Compareceu' | 'Faltou' | 'Matriculado';
+
+export const TRIAL_STATUSES: TrialStatus[] = [
+  'Agendada',
+  'Compareceu',
+  'Faltou',
+  'Matriculado',
+];
+
+export type NexoStudentStatus = 'Ativo' | 'Inativo' | 'Trancado';
+
+export type DocumentKey =
+  | 'rgAluno'
+  | 'certidao'
+  | 'rgResp'
+  | 'comprovRes'
+  | 'decEscolar'
+  | 'eletrocardiograma'
+  | 'atestadoMedico'
+  | 'contratoAssinado';
+
+export const DOCUMENT_ITEMS: { key: DocumentKey; label: string; shortLabel: string; championshipRequired?: boolean }[] = [
+  { key: 'rgAluno', label: 'RG do Aluno', shortLabel: 'RG Aluno', championshipRequired: true },
+  { key: 'certidao', label: 'Certidão de Nascimento', shortLabel: 'Certidão' },
+  { key: 'rgResp', label: 'RG do Responsável', shortLabel: 'RG Resp.' },
+  { key: 'comprovRes', label: 'Comprovante de Residência', shortLabel: 'Comprov. Res.' },
+  { key: 'decEscolar', label: 'Declaração Escolar', shortLabel: 'Dec. Escolar' },
+  { key: 'eletrocardiograma', label: 'Eletrocardiograma', shortLabel: 'Eletrocardiograma', championshipRequired: true },
+  { key: 'atestadoMedico', label: 'Atestado Médico', shortLabel: 'Atestado Médico', championshipRequired: true },
+  { key: 'contratoAssinado', label: 'Contrato Assinado', shortLabel: 'Contrato Assinado' },
+];
+
+export type EnrollmentChecklistKey =
+  | 'nexoRegistered'
+  | 'welcomeSent'
+  | 'groupInviteSent'
+  | 'uniformOrdered';
+
+export interface EnrollmentChecklist {
+  nexoRegistered: boolean;
+  welcomeSent: boolean;
+  groupInviteSent: boolean;
+  uniformOrdered: boolean;
+}
+
+export type DocumentChecklist = Record<DocumentKey, boolean>;
+
+export type JerseyOrigin = 'Kit Jogo' | 'Gráfica' | 'Goleiro';
+
+export const JERSEY_ORIGINS: JerseyOrigin[] = ['Kit Jogo', 'Gráfica', 'Goleiro'];
+
+export interface ChampionshipStatus {
+  uniformUpdated: boolean;
+  registeredOnSite: boolean;
+}
+
+export interface TrialClass {
+  id: string;
+  studentName: string;
+  birthDate: string; // YYYY-MM-DD
+  category: Category;
+  guardianName: string;
+  whatsapp: string;
+  scheduledDate: string; // YYYY-MM-DD
+  scheduledTime: string; // HH:MM
+  status: TrialStatus;
+  convertedStudentId?: string;
+  createdAt: string;
+  isDemo?: boolean;
+}
+
+export interface Student {
+  id: string;
+  name: string;
+  birthDate: string; // YYYY-MM-DD
+  category: Category;
+  guardianName: string;
+  whatsapp: string;
+  nexoStatus: NexoStudentStatus;
+  classesSchedule: string;
+  checklist: EnrollmentChecklist;
+  documents: DocumentChecklist;
+  championship: ChampionshipStatus;
+  jerseyNumber: number | null;
+  jerseyOrigin: JerseyOrigin | null;
+  createdAt: string;
+  updatedAt: string;
+  isDemo?: boolean;
+}
+
+export type UniformModality = 'Kit Linha' | 'Kit Jogo' | 'Goleiro' | 'Peça Avulsa';
+
+export const UNIFORM_MODALITIES: UniformModality[] = [
+  'Kit Linha',
+  'Kit Jogo',
+  'Goleiro',
+  'Peça Avulsa',
+];
+
+export type LoosePieceType = 'Blusa' | 'Short' | 'Meião';
+
+export const LOOSE_PIECES: LoosePieceType[] = ['Blusa', 'Short', 'Meião'];
+
+export type UniformSize =
+  | '4 Anos'
+  | '6 Anos'
+  | '8 Anos'
+  | '10 Anos'
+  | '12 Anos'
+  | '14 Anos'
+  | 'P'
+  | 'M'
+  | 'G'
+  | 'GG';
+
+export const UNIFORM_SIZES: UniformSize[] = [
+  '4 Anos',
+  '6 Anos',
+  '8 Anos',
+  '10 Anos',
+  '12 Anos',
+  '14 Anos',
+  'P',
+  'M',
+  'G',
+  'GG',
+];
+
+export type PaymentStatus = 'Pago' | 'Pendente';
+
+export type UniformOrderStatus = 'Fila Quinta' | 'Pedido Feito' | 'Chegou' | 'Entregue';
+
+export const UNIFORM_ORDER_STATUSES: UniformOrderStatus[] = [
+  'Fila Quinta',
+  'Pedido Feito',
+  'Chegou',
+  'Entregue',
+];
+
+export interface UniformOrder {
+  id: string;
+  studentId?: string;
+  studentName: string;
+  category: Category;
+  guardianName: string;
+  whatsapp: string;
+  paymentStatus: PaymentStatus;
+  modality: UniformModality;
+  loosePiece?: LoosePieceType;
+  size: UniformSize;
+  shirtNumber?: number | null;
+  status: UniformOrderStatus;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+  isDemo?: boolean;
+}
+
+export interface DeskNote {
+  id: string;
+  text: string;
+  done: boolean;
+  createdAt: string;
+  isDemo?: boolean;
+}
+
+export type MessageTemplateKey =
+  | 'welcome'
+  | 'trialConfirmation'
+  | 'uniformArrived'
+  | 'documentReminder';
+
+export interface MessageTemplates {
+  welcome: string;
+  trialConfirmation: string;
+  uniformArrived: string;
+  documentReminder: string;
+}
+
+export interface AcademySettings {
+  groupLinks: Record<Category, string>;
+  templates: MessageTemplates;
+}
+
+export interface AcademyData {
+  schemaVersion: number;
+  updatedAt: string;
+  trials: TrialClass[];
+  students: Student[];
+  uniformOrders: UniformOrder[];
+  deskNotes: DeskNote[];
+  settings: AcademySettings;
+}
+
+export type ActiveTab = 'trials' | 'uniforms' | 'jerseys' | 'nexo';
+
+export interface UniformPrefill {
+  studentId: string;
+  studentName: string;
+  category: Category;
+  guardianName: string;
+  whatsapp: string;
+}
+
+export const DEFAULT_GROUP_LINKS: Record<Category, string> = {
+  'Sub 05': 'https://chat.whatsapp.com/vasco-bangu-sub05',
+  'Sub 07': 'https://chat.whatsapp.com/vasco-bangu-sub07',
+  'Sub 09': 'https://chat.whatsapp.com/vasco-bangu-sub09',
+  'Sub 11': 'https://chat.whatsapp.com/vasco-bangu-sub11',
+  'Sub 13': 'https://chat.whatsapp.com/vasco-bangu-sub13',
+  'Sub 15': 'https://chat.whatsapp.com/vasco-bangu-sub15',
+  'Sub 17': 'https://chat.whatsapp.com/vasco-bangu-sub17',
+};
+
+export const DEFAULT_TEMPLATES: MessageTemplates = {
+  trialConfirmation:
+    'Olá, {RESPONSAVEL}! Confirmamos a aula experimental de {ALUNO} ({CATEGORIA}) na Vasco Academy Bangu para o dia {DATA} às {HORARIO}. Pedimos chegar com 15 minutos de antecedência, de roupa esportiva, chuteira/tênis e garrafinha de água. Qualquer dúvida, estamos à disposição!',
+  welcome:
+    'Seja bem-vindo(a) à família Vasco Academy Bangu, {RESPONSAVEL}! A matrícula de {ALUNO} na categoria {CATEGORIA} foi concluída com sucesso. Segue o link oficial do grupo da turma para avisos de treinos e jogos: {LINK_GRUPO}',
+  uniformArrived:
+    'Olá, {RESPONSAVEL}! Passando para avisar que o uniforme de {ALUNO} ({ITEM} — Tam. {TAMANHO}) já chegou na secretaria da Vasco Academy Bangu e está disponível para retirada no horário de atendimento.',
+  documentReminder:
+    'Olá, {RESPONSAVEL}! Tudo bem? Para manter a pasta de {ALUNO} ({CATEGORIA}) regularizada e liberada para competições na Vasco Academy Bangu, ainda precisamos dos seguintes documentos pendentes:\n{PENDENCIAS}\nPode enviar foto legível por aqui ou entregar presencialmente na secretaria. Obrigado!',
+};
+
+export function createEmptyChecklist(): EnrollmentChecklist {
+  return {
+    nexoRegistered: false,
+    welcomeSent: false,
+    groupInviteSent: false,
+    uniformOrdered: false,
+  };
+}
+
+export function createEmptyDocuments(): DocumentChecklist {
+  return {
+    rgAluno: false,
+    certidao: false,
+    rgResp: false,
+    comprovRes: false,
+    decEscolar: false,
+    eletrocardiograma: false,
+    atestadoMedico: false,
+    contratoAssinado: false,
+  };
+}
