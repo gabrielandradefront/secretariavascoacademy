@@ -39,6 +39,7 @@ interface TabUniformsProps {
   students: Student[];
   settings: AcademySettings;
   prefill: UniformPrefill | null;
+  readOnly: boolean;
   onClearPrefill: () => void;
   onAddOrder: (
     order: Omit<UniformOrder, 'id' | 'createdAt' | 'updatedAt' | 'status'>,
@@ -55,6 +56,7 @@ export function TabUniforms({
   students,
   settings,
   prefill,
+  readOnly,
   onClearPrefill,
   onAddOrder,
   onUpdateOrderStatus,
@@ -136,6 +138,7 @@ export function TabUniforms({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
     if (!studentName.trim()) {
       onNotify('error', 'Informe o nome do aluno.');
       return;
@@ -265,7 +268,7 @@ export function TabUniforms({
             {!confirmBatchMove ? (
               <button
                 type="button"
-                disabled={thursdayCount === 0}
+                disabled={thursdayCount === 0 || readOnly}
                 onClick={() => setConfirmBatchMove(true)}
                 className="inline-flex items-center gap-1.5 rounded-md bg-[#b91c1c] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[#991b1b] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
               >
@@ -348,6 +351,7 @@ export function TabUniforms({
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <fieldset disabled={readOnly} className="space-y-4 disabled:opacity-65">
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-12">
             {/* Seleção rápida de aluno matriculado */}
             <div className="lg:col-span-3">
@@ -519,7 +523,7 @@ export function TabUniforms({
             <div className="flex items-end lg:col-span-3">
               <button
                 type="submit"
-                disabled={Boolean(duplicateOwner)}
+                disabled={Boolean(duplicateOwner) || readOnly}
                 className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[#111827] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
               >
                 <Plus className="h-4 w-4" />
@@ -539,6 +543,7 @@ export function TabUniforms({
               </span>
             </div>
           )}
+          </fieldset>
         </form>
       </section>
 
@@ -642,13 +647,18 @@ export function TabUniforms({
                     <td className="px-4 py-3.5">
                       <button
                         type="button"
+                        disabled={readOnly}
                         onClick={() => onTogglePaymentStatus(order.id)}
-                        className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                        className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-70 whitespace-nowrap ${
                           order.paymentStatus === 'Pago'
                             ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                             : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
                         }`}
-                        title="Clique para alternar Pago / Pendente"
+                        title={
+                          readOnly
+                            ? 'Modo Coordenação ativo (somente leitura)'
+                            : 'Clique para alternar Pago / Pendente'
+                        }
                       >
                         {order.paymentStatus}
                       </button>
@@ -657,6 +667,7 @@ export function TabUniforms({
                     <td className="px-4 py-3.5">
                       <select
                         aria-label={`Status do uniforme de ${order.studentName}`}
+                        disabled={readOnly}
                         value={order.status}
                         onChange={(e) =>
                           onUpdateOrderStatus(
@@ -664,7 +675,7 @@ export function TabUniforms({
                             e.target.value as UniformOrderStatus,
                           )
                         }
-                        className={`rounded-md border px-2.5 py-1 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#b91c1c] ${
+                        className={`rounded-md border px-2.5 py-1 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:opacity-70 ${
                           order.status === 'Chegou'
                             ? 'border-red-300 bg-red-50 text-red-900'
                             : order.status === 'Entregue'
@@ -695,14 +706,16 @@ export function TabUniforms({
                           </button>
                         )}
 
-                        <button
-                          type="button"
-                          onClick={() => onDeleteOrder(order.id)}
-                          aria-label={`Remover pedido de ${order.studentName}`}
-                          className="rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteOrder(order.id)}
+                            aria-label={`Remover pedido de ${order.studentName}`}
+                            className="rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

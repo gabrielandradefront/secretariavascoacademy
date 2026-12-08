@@ -23,6 +23,7 @@ import {
 
 interface TabJerseysChampionshipProps {
   students: Student[];
+  readOnly: boolean;
   onAssignJersey: (
     studentId: string,
     jerseyNumber: number | null,
@@ -37,6 +38,7 @@ interface TabJerseysChampionshipProps {
 
 export function TabJerseysChampionship({
   students,
+  readOnly,
   onAssignJersey,
   onToggleChampionshipField,
   onNotify,
@@ -99,6 +101,7 @@ export function TabJerseysChampionship({
 
   const handleAssignSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
     if (!assignStudentId) {
       onNotify('error', 'Selecione um atleta da categoria.');
       return;
@@ -226,6 +229,7 @@ export function TabJerseysChampionship({
           onSubmit={handleAssignSubmit}
           className="border-b border-[#e2e8f0] bg-[#f8fafc] px-5 py-4 space-y-3"
         >
+          <fieldset disabled={readOnly} className="space-y-3 disabled:opacity-65">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
             <div className="lg:col-span-5">
               <label className="block text-xs font-medium text-slate-600">
@@ -299,7 +303,7 @@ export function TabJerseysChampionship({
             <div className="flex items-end lg:col-span-2">
               <button
                 type="submit"
-                disabled={Boolean(duplicateHolder) || !assignStudentId}
+                disabled={Boolean(duplicateHolder) || !assignStudentId || readOnly}
                 className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[#b91c1c] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#991b1b] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
               >
                 <Hash className="h-4 w-4" />
@@ -318,6 +322,7 @@ export function TabJerseysChampionship({
               </span>
             </div>
           )}
+          </fieldset>
         </form>
 
         {/* Grade de números atribuídos na categoria */}
@@ -351,21 +356,23 @@ export function TabJerseysChampionship({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onAssignJersey(stu.id, null, null);
-                      onNotify(
-                        'info',
-                        `Número ${stu.jerseyNumber} liberado na categoria ${selectedCategory}.`,
-                      );
-                    }}
-                    title="Liberar número"
-                    aria-label={`Liberar camisa ${stu.jerseyNumber} de ${stu.name}`}
-                    className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onAssignJersey(stu.id, null, null);
+                        onNotify(
+                          'info',
+                          `Número ${stu.jerseyNumber} liberado na categoria ${selectedCategory}.`,
+                        );
+                      }}
+                      title="Liberar número"
+                      aria-label={`Liberar camisa ${stu.jerseyNumber} de ${stu.name}`}
+                      className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -492,10 +499,11 @@ export function TabJerseysChampionship({
                     <td className="px-4 py-3.5">
                       <button
                         type="button"
+                        disabled={readOnly}
                         onClick={() =>
                           onToggleChampionshipField(student.id, 'uniformUpdated')
                         }
-                        className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                        className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-70 whitespace-nowrap ${
                           evalResult.uniformOk
                             ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                             : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'
@@ -546,10 +554,11 @@ export function TabJerseysChampionship({
                     <td className="px-4 py-3.5">
                       <button
                         type="button"
+                        disabled={readOnly}
                         onClick={() =>
                           onToggleChampionshipField(student.id, 'registeredOnSite')
                         }
-                        className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                        className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-70 whitespace-nowrap ${
                           evalResult.siteOk
                             ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                             : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'

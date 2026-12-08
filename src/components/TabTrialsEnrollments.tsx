@@ -38,6 +38,7 @@ interface TabTrialsEnrollmentsProps {
   trials: TrialClass[];
   students: Student[];
   settings: AcademySettings;
+  readOnly: boolean;
   onAddTrial: (trial: Omit<TrialClass, 'id' | 'createdAt' | 'status'>) => void;
   onUpdateTrialStatus: (id: string, status: TrialStatus) => void;
   onDeleteTrial: (id: string) => void;
@@ -61,6 +62,7 @@ export function TabTrialsEnrollments({
   trials,
   students,
   settings,
+  readOnly,
   onAddTrial,
   onUpdateTrialStatus,
   onDeleteTrial,
@@ -107,6 +109,7 @@ export function TabTrialsEnrollments({
 
   const handleTrialSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
     if (!trialName.trim() || !trialBirthDate || !trialGuardian.trim()) {
       onNotify('error', 'Preencha nome do aluno, data de nascimento e responsável.');
       return;
@@ -132,6 +135,7 @@ export function TabTrialsEnrollments({
 
   const handleDirectSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
     if (!directName.trim() || !directBirthDate || !directGuardian.trim()) {
       onNotify('error', 'Preencha nome, data de nascimento e responsável para matricular.');
       return;
@@ -339,6 +343,7 @@ export function TabTrialsEnrollments({
           onSubmit={handleTrialSubmit}
           className="border-b border-[#e2e8f0] bg-[#f8fafc] px-5 py-4"
         >
+          <fieldset disabled={readOnly} className="disabled:opacity-65">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
             <div className="lg:col-span-3">
               <label className="block text-xs font-medium text-slate-600">
@@ -424,13 +429,15 @@ export function TabTrialsEnrollments({
             <div className="flex items-end lg:col-span-1">
               <button
                 type="submit"
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[#b91c1c] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[#991b1b] whitespace-nowrap"
+                disabled={readOnly}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[#b91c1c] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[#991b1b] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
               >
                 <Plus className="h-4 w-4 shrink-0" />
                 <span>Agendar</span>
               </button>
             </div>
           </div>
+          </fieldset>
         </form>
 
         {/* Lista de aulas experimentais */}
@@ -488,11 +495,12 @@ export function TabTrialsEnrollments({
                       <td className="px-4 py-3.5">
                         <select
                           aria-label={`Status experimental de ${trial.studentName}`}
+                          disabled={readOnly}
                           value={trial.status}
                           onChange={(e) =>
                             onUpdateTrialStatus(trial.id, e.target.value as TrialStatus)
                           }
-                          className={`rounded-md border px-2.5 py-1 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#b91c1c] ${
+                          className={`rounded-md border px-2.5 py-1 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:opacity-70 ${
                             trial.status === 'Matriculado'
                               ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                               : trial.status === 'Compareceu'
@@ -525,8 +533,9 @@ export function TabTrialsEnrollments({
                           {!isEnrolled ? (
                             <button
                               type="button"
+                              disabled={readOnly}
                               onClick={() => handleConvert(trial)}
-                              className="inline-flex items-center gap-1.5 rounded-md bg-[#111827] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 whitespace-nowrap"
+                              className="inline-flex items-center gap-1.5 rounded-md bg-[#111827] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap"
                             >
                               <UserPlus className="h-3.5 w-3.5" />
                               <span>Converter em Matrícula</span>
@@ -537,14 +546,16 @@ export function TabTrialsEnrollments({
                             </span>
                           )}
 
-                          <button
-                            type="button"
-                            onClick={() => onDeleteTrial(trial.id)}
-                            aria-label={`Remover experimental de ${trial.studentName}`}
-                            className="rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          {!readOnly && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteTrial(trial.id)}
+                              aria-label={`Remover experimental de ${trial.studentName}`}
+                              className="rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -568,18 +579,20 @@ export function TabTrialsEnrollments({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowDirectForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-50 whitespace-nowrap"
-          >
-            <Plus className="h-3.5 w-3.5 text-[#b91c1c]" />
-            <span>{showDirectForm ? 'Fechar Cadastro Direto' : 'Nova Matrícula Direta'}</span>
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => setShowDirectForm((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-50 whitespace-nowrap"
+            >
+              <Plus className="h-3.5 w-3.5 text-[#b91c1c]" />
+              <span>{showDirectForm ? 'Fechar Cadastro Direto' : 'Nova Matrícula Direta'}</span>
+            </button>
+          )}
         </div>
 
         {/* Formulário opcional de matrícula direta */}
-        {showDirectForm && (
+        {showDirectForm && !readOnly && (
           <form
             onSubmit={handleDirectSubmit}
             className="rounded-lg border border-[#e2e8f0] bg-white p-5"
@@ -811,7 +824,7 @@ export function TabTrialsEnrollments({
                         </div>
                       </div>
 
-                      {confirmDeleteStudentId === student.id ? (
+                      {!readOnly && confirmDeleteStudentId === student.id ? (
                         <div className="flex items-center gap-1 text-xs">
                           <button
                             type="button"
@@ -831,7 +844,7 @@ export function TabTrialsEnrollments({
                             Cancelar
                           </button>
                         </div>
-                      ) : (
+                      ) : !readOnly ? (
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteStudentId(student.id)}
@@ -840,7 +853,7 @@ export function TabTrialsEnrollments({
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
-                      )}
+                      ) : null}
                     </div>
                   </div>
 
@@ -848,14 +861,19 @@ export function TabTrialsEnrollments({
                   <div className="grid grid-cols-1 gap-2.5 px-5 py-4 md:grid-cols-2">
                     {/* Marco 1: NexoControl */}
                     <div className="flex items-center justify-between gap-3 rounded-md border border-slate-200/80 bg-[#f8fafc] px-3.5 py-2.5">
-                      <label className="flex cursor-pointer items-center gap-2.5 text-sm text-slate-800">
+                      <label
+                        className={`flex items-center gap-2.5 text-sm text-slate-800 ${
+                          readOnly ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
+                        }`}
+                      >
                         <input
                           type="checkbox"
+                          disabled={readOnly}
                           checked={student.checklist.nexoRegistered}
                           onChange={() =>
                             onToggleChecklist(student.id, 'nexoRegistered')
                           }
-                          className="h-4 w-4 rounded border-slate-300 accent-[#111827]"
+                          className="h-4 w-4 rounded border-slate-300 accent-[#111827] disabled:cursor-not-allowed"
                         />
                         <span
                           className={
@@ -874,14 +892,19 @@ export function TabTrialsEnrollments({
 
                     {/* Marco 2: Boas-vindas enviadas */}
                     <div className="flex items-center justify-between gap-3 rounded-md border border-slate-200/80 bg-[#f8fafc] px-3.5 py-2.5">
-                      <label className="flex cursor-pointer items-center gap-2.5 text-sm text-slate-800">
+                      <label
+                        className={`flex items-center gap-2.5 text-sm text-slate-800 ${
+                          readOnly ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
+                        }`}
+                      >
                         <input
                           type="checkbox"
+                          disabled={readOnly}
                           checked={student.checklist.welcomeSent}
                           onChange={() =>
                             onToggleChecklist(student.id, 'welcomeSent')
                           }
-                          className="h-4 w-4 rounded border-slate-300 accent-[#111827]"
+                          className="h-4 w-4 rounded border-slate-300 accent-[#111827] disabled:cursor-not-allowed"
                         />
                         <span
                           className={
@@ -905,14 +928,19 @@ export function TabTrialsEnrollments({
 
                     {/* Marco 3: Convite do grupo enviado */}
                     <div className="flex items-center justify-between gap-3 rounded-md border border-slate-200/80 bg-[#f8fafc] px-3.5 py-2.5">
-                      <label className="flex cursor-pointer items-center gap-2.5 text-sm text-slate-800">
+                      <label
+                        className={`flex items-center gap-2.5 text-sm text-slate-800 ${
+                          readOnly ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
+                        }`}
+                      >
                         <input
                           type="checkbox"
+                          disabled={readOnly}
                           checked={student.checklist.groupInviteSent}
                           onChange={() =>
                             onToggleChecklist(student.id, 'groupInviteSent')
                           }
-                          className="h-4 w-4 rounded border-slate-300 accent-[#111827]"
+                          className="h-4 w-4 rounded border-slate-300 accent-[#111827] disabled:cursor-not-allowed"
                         />
                         <span
                           className={
@@ -936,14 +964,19 @@ export function TabTrialsEnrollments({
 
                     {/* Marco 4: Pedido de uniforme registrado */}
                     <div className="flex items-center justify-between gap-3 rounded-md border border-slate-200/80 bg-[#f8fafc] px-3.5 py-2.5">
-                      <label className="flex cursor-pointer items-center gap-2.5 text-sm text-slate-800">
+                      <label
+                        className={`flex items-center gap-2.5 text-sm text-slate-800 ${
+                          readOnly ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
+                        }`}
+                      >
                         <input
                           type="checkbox"
+                          disabled={readOnly}
                           checked={student.checklist.uniformOrdered}
                           onChange={() =>
                             onToggleChecklist(student.id, 'uniformOrdered')
                           }
-                          className="h-4 w-4 rounded border-slate-300 accent-[#111827]"
+                          className="h-4 w-4 rounded border-slate-300 accent-[#111827] disabled:cursor-not-allowed"
                         />
                         <span
                           className={
@@ -957,6 +990,7 @@ export function TabTrialsEnrollments({
                       </label>
                       <button
                         type="button"
+                        disabled={readOnly}
                         onClick={() =>
                           onOpenUniformForStudent({
                             studentId: student.id,
@@ -966,7 +1000,7 @@ export function TabTrialsEnrollments({
                             whatsapp: student.whatsapp,
                           })
                         }
-                        className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-[#b91c1c] hover:text-[#b91c1c] whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-[#b91c1c] hover:text-[#b91c1c] disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap shrink-0"
                       >
                         <Shirt className="h-3 w-3" />
                         <span>Registrar na Aba 2</span>
@@ -1032,7 +1066,9 @@ export function TabTrialsEnrollments({
                           return (
                             <label
                               key={doc.key}
-                              className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-xs transition-colors ${
+                              className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs transition-colors ${
+                                readOnly ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
+                              } ${
                                 checked
                                   ? 'border-emerald-200 bg-emerald-50/50 text-emerald-900'
                                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -1040,11 +1076,12 @@ export function TabTrialsEnrollments({
                             >
                               <input
                                 type="checkbox"
+                                disabled={readOnly}
                                 checked={checked}
                                 onChange={() =>
                                   onToggleDocument(student.id, doc.key)
                                 }
-                                className="h-3.5 w-3.5 rounded border-slate-300 accent-emerald-700"
+                                className="h-3.5 w-3.5 rounded border-slate-300 accent-emerald-700 disabled:cursor-not-allowed"
                               />
                               <span className="truncate font-medium">
                                 {doc.shortLabel}

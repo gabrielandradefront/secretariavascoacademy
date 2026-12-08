@@ -19,7 +19,25 @@ export interface AcademyRepository {
   parseBackupJson(jsonText: string): AcademyData;
 }
 
-function hydrateData(raw: Partial<AcademyData> | null | undefined): AcademyData {
+export function isCloudPayloadEmpty(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return true;
+  }
+  const obj = raw as Record<string, unknown>;
+  const keys = Object.keys(obj);
+  if (keys.length === 0) return true;
+
+  const hasKnownSection =
+    Array.isArray(obj.trials) ||
+    Array.isArray(obj.students) ||
+    Array.isArray(obj.uniformOrders) ||
+    Array.isArray(obj.deskNotes) ||
+    (obj.settings !== undefined && obj.settings !== null && typeof obj.settings === 'object');
+
+  return !hasKnownSection;
+}
+
+export function hydrateData(raw: Partial<AcademyData> | null | undefined): AcademyData {
   if (!raw || typeof raw !== 'object') {
     return createSeedData();
   }

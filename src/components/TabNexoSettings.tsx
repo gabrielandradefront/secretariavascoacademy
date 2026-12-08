@@ -9,6 +9,12 @@ import {
   FileSpreadsheet,
   CheckCircle2,
   Download,
+  Cloud,
+  RefreshCw,
+  Eye,
+  EyeOff,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import {
   AcademySettings,
@@ -18,6 +24,14 @@ import {
   MessageTemplateKey,
   Student,
 } from '../types/academy';
+import {
+  SyncStatus,
+  clearSupabaseConfig,
+  getEffectiveSupabaseConfig,
+  hasEnvSupabaseConfig,
+  readStoredSupabaseConfig,
+  saveSupabaseConfig,
+} from '../services/supabaseClient';
 import {
   MONTH_NAMES_PT,
   getReferenceYear,
@@ -39,6 +53,12 @@ import {
 interface TabNexoSettingsProps {
   students: Student[];
   settings: AcademySettings;
+  readOnly: boolean;
+  syncStatus: SyncStatus;
+  lastSyncedAt: string | null;
+  syncError: string | null;
+  onSupabaseConfigChanged: () => void;
+  onForceSync: () => void;
   onConfirmNexoImport: (preview: NexoImportPreview) => void;
   onUpdateGroupLink: (category: Category, url: string) => void;
   onUpdateTemplate: (key: MessageTemplateKey, value: string) => void;
@@ -72,9 +92,35 @@ const TEMPLATE_META: {
   },
 ];
 
+const SUPABASE_SQL_SNIPPET = `CREATE TABLE IF NOT EXISTS public.secretaria_estado (
+  id TEXT PRIMARY KEY,
+  dados JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Habilita leitura/escrita pela chave anon (ajuste políticas RLS conforme sua necessidade)
+ALTER TABLE public.secretaria_estado ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Acesso painel secretaria" ON public.secretaria_estado;
+CREATE POLICY "Acesso painel secretaria"
+  ON public.secretaria_estado
+  FOR ALL
+  TO anon, authenticated
+  USING (id = 'vasco_bangu_oficial')
+  WITH CHECK (id = 'vasco_bangu_oficial');
+
+-- Habilita atualização em tempo real (Realtime)
+ALTER PUBLICATION supabase_realtime ADD TABLE public.secretaria_estado;`;
+
 export function TabNexoSettings({
   students,
   settings,
+  readOnly,
+  syncStatus,
+  lastSyncedAt,
+  syncError,
+  onSupabaseConfigChanged,
+  onForceSync,
   onConfirmNexoImport,
   onUpdateGroupLink,
   onUpdateTemplate,
@@ -91,7 +137,60 @@ export function TabNexoSettings({
   const [importError, setImportError] = useState<string | null>(null);
   const [isParsing, setIsParsing] = useState(false);
 
+  // Estado local do bloco Conexão Nuvem / Supabase
+  const effectiveCfg = getEffectiveSupabaseConfig();
+  const storedCfg = readStoredSupabaseConfig();
+  const envConfigured = hasEnvSupabaseConfig();
+  const [supabaseUrlInput, setSupabaseUrlInput] = useState<string>(
+    () => storedCfg.url || effectiveCfg.url || '',
+  );
+  const [supabaseKeyInput, setSupabaseKeyInput] = useState<string>(
+    () => storedCfg.anonKey || effectiveCfg.anonKey || '',
+  );
+  const [showAnonKey, setShowAnonKey] = useState(false);
+  const [showSqlHelp, setShowSqlHelp] = useState(false);
+
+  const handleSaveSupabase = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (readOnly) return;
+    const url = supabaseUrlInput.trim();
+    const key = supabaseKeyInput.trim();
+    if (!url || !key) {
+      onNotify('error', 'Informe a URL do projeto e a Anon Key do Supabase.');
+      return;
+    }
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+        throw new Error('Protocolo inválido');
+      }
+    } catch {
+      onNotify('error', 'URL do Supabase inválida. Ex.: https://xyz.supabase.co');
+      return;
+    }
+
+    saveSupabaseConfig(url, key);
+    onSupabaseConfigChanged();
+    onNotify('success', 'Credenciais do Supabase salvas localmente. Conectando...');
+  };
+
+  const handleClearLocalSupabase = () => {
+    if (readOnly) return;
+    clearSupabaseConfig();
+    const nextCfg = getEffectiveSupabaseConfig();
+    setSupabaseUrlInput(nextCfg.url || '');
+    setSupabaseKeyInput(nextCfg.anonKey || '');
+    onSupabaseConfigChanged();
+    onNotify(
+      'info',
+      envConfigured
+        ? 'Configuração local removida; usando variáveis de ambiente.'
+        : 'Configuração local removida; operando em Modo Offline.',
+    );
+  };
+
   const handleFileSelected = async (file: File) => {
+    if (readOnly) return;
     setIsParsing(true);
     setImportError(null);
     try {
@@ -117,7 +216,7 @@ export function TabNexoSettings({
   };
 
   const handleApplyImport = () => {
-    if (!importPreview) return;
+    if (readOnly || !importPreview) return;
     onConfirmNexoImport(importPreview);
     setImportPreview(null);
   };
@@ -192,10 +291,13 @@ export function TabNexoSettings({
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
+              if (readOnly) return;
               const file = e.dataTransfer.files?.[0];
               if (file) void handleFileSelected(file);
             }}
-            className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-[#f8fafc] px-6 py-8 text-center"
+            className={`flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-[#f8fafc] px-6 py-8 text-center ${
+              readOnly ? 'opacity-65' : ''
+            }`}
           >
             <Upload className="h-6 w-6 text-slate-400" />
             <p className="mt-2 text-sm font-medium text-slate-800">
@@ -206,9 +308,9 @@ export function TabNexoSettings({
             </p>
             <button
               type="button"
-              disabled={isParsing}
+              disabled={isParsing || readOnly}
               onClick={() => fileInputRef.current?.click()}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-[#111827] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:opacity-50"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-[#111827] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Upload className="h-3.5 w-3.5" />
               <span>{isParsing ? 'Lendo arquivo...' : 'Selecionar Planilha'}</span>
@@ -216,6 +318,7 @@ export function TabNexoSettings({
             <input
               ref={fileInputRef}
               type="file"
+              disabled={readOnly}
               accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
               onChange={handleInputFileChange}
               className="hidden"
@@ -251,8 +354,9 @@ export function TabNexoSettings({
                   </button>
                   <button
                     type="button"
+                    disabled={readOnly}
                     onClick={handleApplyImport}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-[#b91c1c] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#991b1b]"
+                    className="inline-flex items-center gap-1.5 rounded-md bg-[#b91c1c] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#991b1b] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     <span>Confirmar Importação Mesclada</span>
@@ -483,10 +587,11 @@ export function TabNexoSettings({
                   <input
                     id={`group-link-${cat}`}
                     type="url"
+                    disabled={readOnly}
                     value={settings.groupLinks[cat] ?? ''}
                     onChange={(e) => onUpdateGroupLink(cat, e.target.value)}
                     placeholder="https://chat.whatsapp.com/..."
-                    className="flex-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                    className="flex-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:bg-slate-100"
                   />
                 </div>
               ))}
@@ -514,25 +619,28 @@ export function TabNexoSettings({
                   >
                     {item.title}
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onUpdateTemplate(item.key, DEFAULT_TEMPLATES[item.key]);
-                      onNotify('info', `Texto padrão de "${item.title}" restaurado.`);
-                    }}
-                    className="inline-flex items-center gap-1 text-xs text-slate-500 transition-colors hover:text-[#b91c1c]"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    <span>Restaurar padrão</span>
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onUpdateTemplate(item.key, DEFAULT_TEMPLATES[item.key]);
+                        onNotify('info', `Texto padrão de "${item.title}" restaurado.`);
+                      }}
+                      className="inline-flex items-center gap-1 text-xs text-slate-500 transition-colors hover:text-[#b91c1c]"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>Restaurar padrão</span>
+                    </button>
+                  )}
                 </div>
 
                 <textarea
                   id={`tpl-${item.key}`}
                   rows={3}
+                  disabled={readOnly}
                   value={settings.templates[item.key]}
                   onChange={(e) => onUpdateTemplate(item.key, e.target.value)}
-                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:bg-slate-100"
                 />
 
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
@@ -541,13 +649,14 @@ export function TabNexoSettings({
                     <button
                       key={v}
                       type="button"
+                      disabled={readOnly}
                       onClick={() =>
                         onUpdateTemplate(
                           item.key,
                           `${settings.templates[item.key]}${settings.templates[item.key].endsWith(' ') ? '' : ' '}${v}`,
                         )
                       }
-                      className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100"
+                      className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
                       title={`Inserir ${v} no final do texto`}
                     >
                       {v}
@@ -558,6 +667,186 @@ export function TabNexoSettings({
             ))}
           </div>
         </div>
+      </section>
+
+      {/* 5. CONEXÃO NUVEM / SUPABASE */}
+      <section className="rounded-lg border border-[#e2e8f0] bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
+          <div className="flex items-start gap-2.5">
+            <Cloud className="mt-0.5 h-5 w-5 shrink-0 text-slate-600" />
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                5. Conexão Nuvem / Supabase
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Sincronização em tempo real na tabela <code className="font-mono text-slate-700">secretaria_estado</code> (registro <code className="font-mono text-slate-700">vasco_bangu_oficial</code>), mantendo cache local em <code className="font-mono text-slate-700">localStorage</code>.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs">
+            <span
+              className={`font-medium ${
+                syncStatus === 'synced'
+                  ? 'text-emerald-700'
+                  : syncStatus === 'syncing'
+                    ? 'text-amber-700'
+                    : 'text-red-700'
+              }`}
+            >
+              {syncStatus === 'synced' &&
+                `Conectado (${
+                  effectiveCfg.source === 'env'
+                    ? 'variáveis de ambiente'
+                    : 'configuração local'
+                })${
+                  lastSyncedAt
+                    ? ` · Última sincronização às ${new Date(lastSyncedAt).toLocaleTimeString('pt-BR', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                      })}`
+                    : ''
+                }`}
+              {syncStatus === 'syncing' && 'Sincronizando com Supabase...'}
+              {syncStatus === 'offline' &&
+                (effectiveCfg.source === 'none'
+                  ? 'Não configurado — operando em Modo Offline'
+                  : 'Modo Offline (falha de conexão ou tabela pendente)')}
+            </span>
+          </div>
+        </div>
+
+        <form onSubmit={handleSaveSupabase} className="p-5 space-y-4">
+          {syncError && (
+            <div className="rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
+              <strong>Detalhe da última tentativa:</strong> {syncError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <label
+                htmlFor="supabase-url-input"
+                className="block text-xs font-medium text-slate-600"
+              >
+                URL do Projeto Supabase (VITE_SUPABASE_URL)
+              </label>
+              <input
+                id="supabase-url-input"
+                type="url"
+                disabled={readOnly}
+                value={supabaseUrlInput}
+                onChange={(e) => setSupabaseUrlInput(e.target.value)}
+                placeholder="https://seu-projeto.supabase.co"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:bg-slate-100"
+              />
+            </div>
+
+            <div className="lg:col-span-7">
+              <label
+                htmlFor="supabase-key-input"
+                className="block text-xs font-medium text-slate-600"
+              >
+                Chave Pública Anon (VITE_SUPABASE_ANON_KEY)
+              </label>
+              <div className="mt-1 flex gap-2">
+                <input
+                  id="supabase-key-input"
+                  type={showAnonKey ? 'text' : 'password'}
+                  disabled={readOnly}
+                  value={supabaseKeyInput}
+                  onChange={(e) => setSupabaseKeyInput(e.target.value)}
+                  placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
+                  className="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:bg-slate-100"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowAnonKey((v) => !v)}
+                  aria-label={showAnonKey ? 'Ocultar chave' : 'Mostrar chave'}
+                  className="rounded-md border border-slate-300 bg-white px-2.5 text-slate-600 transition-colors hover:bg-slate-50"
+                >
+                  {showAnonKey ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="submit"
+                disabled={readOnly}
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#111827] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>Salvar e Conectar</span>
+              </button>
+
+              {effectiveCfg.source !== 'none' && (
+                <button
+                  type="button"
+                  onClick={onForceSync}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  <RefreshCw className="h-3.5 w-3.5 text-slate-500" />
+                  <span>Sincronizar Agora</span>
+                </button>
+              )}
+
+              {(storedCfg.url || storedCfg.anonKey) && !readOnly && (
+                <button
+                  type="button"
+                  onClick={handleClearLocalSupabase}
+                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-red-300 hover:text-red-700 whitespace-nowrap"
+                >
+                  {envConfigured ? 'Usar Variáveis de Ambiente' : 'Desconectar'}
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowSqlHelp((v) => !v)}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 transition-colors hover:text-slate-900"
+            >
+              <span>SQL da tabela secretaria_estado</span>
+              {showSqlHelp ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </button>
+          </div>
+
+          {showSqlHelp && (
+            <div className="rounded-md border border-slate-200 bg-[#f8fafc] p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-700">
+                  Execute uma única vez no SQL Editor do seu projeto Supabase:
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = await copyToClipboard(SUPABASE_SQL_SNIPPET);
+                    if (ok) onNotify('success', 'SQL copiado para a área de transferência.');
+                  }}
+                  className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <Copy className="h-3 w-3" />
+                  <span>Copiar SQL</span>
+                </button>
+              </div>
+              <pre className="overflow-x-auto rounded border border-slate-200 bg-white p-3 font-mono text-[11px] leading-relaxed text-slate-800">
+                {SUPABASE_SQL_SNIPPET}
+              </pre>
+            </div>
+          )}
+        </form>
       </section>
     </div>
   );

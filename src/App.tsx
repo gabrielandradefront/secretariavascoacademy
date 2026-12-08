@@ -16,7 +16,18 @@ import {
   createEmptyChecklist,
   createEmptyDocuments,
 } from './types/academy';
-import { academyRepository, downloadBackupFile } from './services/repository';
+import {
+  academyRepository,
+  downloadBackupFile,
+  hydrateData,
+  isCloudPayloadEmpty,
+} from './services/repository';
+import {
+  SUPABASE_ROW_ID,
+  SUPABASE_TABLE,
+  SyncStatus,
+  getSupabaseClient,
+} from './services/supabaseClient';
 import {
   evaluateChampionshipEligibility,
   generateId,
@@ -40,13 +51,25 @@ export default function App() {
   const [data, setData] = useState<AcademyData>(() => academyRepository.load());
   const [activeTab, setActiveTab] = useState<ActiveTab>('trials');
   const [uniformPrefill, setUniformPrefill] = useState<UniformPrefill | null>(null);
+  const [readOnly, setReadOnly] = useState<boolean>(false);
+
+  // Estado de sincronização Supabase
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(() =>
+    getSupabaseClient() ? 'syncing' : 'offline',
+  );
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [configRevision, setConfigRevision] = useState<number>(0);
+
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  // Salvamento automático imediato no localStorage a cada alteração
-  useEffect(() => {
-    academyRepository.save(data);
-  }, [data]);
+  // Refs de controle para evitar loop infinito entre Realtime e Upsert
+  const hasMountedRef = useRef<boolean>(false);
+  const isRemoteUpdateRef = useRef<boolean>(false);
+  const debounceTimerRef = useRef<number | null>(null);
+  const latestDataRef = useRef<AcademyData>(data);
+  const lastSelfWriteUpdatedAtRef = useRef<string | null>(null);
 
   const notify = useCallback((type: 'success' | 'error' | 'info', text: string) => {
     if (toastTimerRef.current) {
@@ -57,6 +80,223 @@ export default function App() {
       setToast(null);
     }, 3600);
   }, []);
+
+  // 1. Bootstrap inicial da nuvem + inscrição Realtime (postgres_changes UPDATE)
+  useEffect(() => {
+    const client = getSupabaseClient();
+    if (!client) {
+      setSyncStatus('offline');
+      setSyncError(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function bootstrapCloud() {
+      if (!client) return;
+      setSyncStatus('syncing');
+      setSyncError(null);
+
+      try {
+        const { data: row, error } = await client
+          .from(SUPABASE_TABLE)
+          .select('id, dados, updated_at')
+          .eq('id', SUPABASE_ROW_ID)
+          .maybeSingle();
+
+        if (cancelled) return;
+
+        if (error) {
+          setSyncStatus('offline');
+          setSyncError(error.message);
+          return;
+        }
+
+        if (!row || isCloudPayloadEmpty(row.dados)) {
+          // Nuvem ainda vazia ({}): inicializa subindo os dados atuais do navegador
+          const now = new Date().toISOString();
+          const initialPayload: AcademyData = {
+            ...latestDataRef.current,
+            updatedAt: now,
+          };
+          lastSelfWriteUpdatedAtRef.current = now;
+
+          const { error: upsertError } = await client
+            .from(SUPABASE_TABLE)
+            .upsert(
+              {
+                id: SUPABASE_ROW_ID,
+                dados: initialPayload,
+                updated_at: now,
+              },
+              { onConflict: 'id' },
+            );
+
+          if (cancelled) return;
+
+          if (upsertError) {
+            setSyncStatus('offline');
+            setSyncError(upsertError.message);
+          } else {
+            setSyncStatus('synced');
+            setLastSyncedAt(now);
+            setSyncError(null);
+          }
+        } else {
+          // Nuvem possui dados válidos: carrega no painel e atualiza cache local
+          const hydrated = hydrateData(row.dados as Partial<AcademyData>);
+          isRemoteUpdateRef.current = true;
+          academyRepository.save(hydrated);
+          setData(hydrated);
+          setSyncStatus('synced');
+          setLastSyncedAt(
+            typeof row.updated_at === 'string'
+              ? row.updated_at
+              : new Date().toISOString(),
+          );
+          setSyncError(null);
+        }
+      } catch (err) {
+        if (cancelled) return;
+        setSyncStatus('offline');
+        setSyncError(
+          err instanceof Error ? err.message : 'Erro ao conectar com o Supabase.',
+        );
+      }
+    }
+
+    void bootstrapCloud();
+
+    const channel = client
+      .channel(`secretaria_estado_${SUPABASE_ROW_ID}_${configRevision}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: SUPABASE_TABLE,
+          filter: `id=eq.${SUPABASE_ROW_ID}`,
+        },
+        (payload) => {
+          if (cancelled) return;
+          const record = payload.new as { dados?: unknown; updated_at?: string } | null;
+          const nextDados = record?.dados;
+          if (isCloudPayloadEmpty(nextDados)) return;
+
+          const incomingObj = nextDados as Partial<AcademyData>;
+          if (
+            incomingObj.updatedAt &&
+            lastSelfWriteUpdatedAtRef.current &&
+            incomingObj.updatedAt === lastSelfWriteUpdatedAtRef.current
+          ) {
+            // Eco da própria gravação local — evita reprocessamento desnecessário
+            setSyncStatus('synced');
+            setLastSyncedAt(new Date().toISOString());
+            return;
+          }
+
+          if (debounceTimerRef.current) {
+            window.clearTimeout(debounceTimerRef.current);
+            debounceTimerRef.current = null;
+          }
+
+          const hydrated = hydrateData(incomingObj);
+          isRemoteUpdateRef.current = true;
+          academyRepository.save(hydrated);
+          setData(hydrated);
+          setSyncStatus('synced');
+          setLastSyncedAt(
+            typeof record?.updated_at === 'string'
+              ? record.updated_at
+              : new Date().toISOString(),
+          );
+          setSyncError(null);
+        },
+      )
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      void client.removeChannel(channel);
+    };
+  }, [configRevision]);
+
+  // 2. Salvamento imediato em localStorage + upsert com debounce de 600ms para o Supabase
+  useEffect(() => {
+    latestDataRef.current = data;
+    academyRepository.save(data);
+
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+
+    if (isRemoteUpdateRef.current) {
+      isRemoteUpdateRef.current = false;
+      return;
+    }
+
+    const client = getSupabaseClient();
+    if (!client) {
+      setSyncStatus('offline');
+      return;
+    }
+
+    setSyncStatus('syncing');
+    if (debounceTimerRef.current) {
+      window.clearTimeout(debounceTimerRef.current);
+    }
+
+    debounceTimerRef.current = window.setTimeout(async () => {
+      const writeStamp = new Date().toISOString();
+      const payload: AcademyData = {
+        ...latestDataRef.current,
+        updatedAt: writeStamp,
+      };
+      lastSelfWriteUpdatedAtRef.current = writeStamp;
+
+      try {
+        const { error } = await client
+          .from(SUPABASE_TABLE)
+          .upsert(
+            {
+              id: SUPABASE_ROW_ID,
+              dados: payload,
+              updated_at: writeStamp,
+            },
+            { onConflict: 'id' },
+          );
+
+        if (error) {
+          setSyncStatus('offline');
+          setSyncError(error.message);
+        } else {
+          setSyncStatus('synced');
+          setLastSyncedAt(writeStamp);
+          setSyncError(null);
+        }
+      } catch (err) {
+        setSyncStatus('offline');
+        setSyncError(
+          err instanceof Error ? err.message : 'Falha ao sincronizar alteração.',
+        );
+      }
+    }, 600);
+  }, [data]);
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        window.clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, []);
+
+  const guardReadOnly = useCallback((): boolean => {
+    if (!readOnly) return false;
+    notify('info', 'Modo Coordenação (Somente Leitura) ativo: edições bloqueadas.');
+    return true;
+  }, [readOnly, notify]);
 
   const hasDemoData = useMemo(
     () =>
@@ -100,6 +340,7 @@ export default function App() {
   };
 
   const handleRestoreBackup = (file: File) => {
+    if (guardReadOnly()) return;
     const reader = new FileReader();
     reader.onload = () => {
       try {
@@ -121,6 +362,7 @@ export default function App() {
   };
 
   const handleClearDemoData = () => {
+    if (guardReadOnly()) return;
     setData((prev) => ({
       ...prev,
       trials: prev.trials.filter((t) => !t.isDemo),
@@ -146,6 +388,7 @@ export default function App() {
   const handleAddTrial = (
     trial: Omit<TrialClass, 'id' | 'createdAt' | 'status'>,
   ) => {
+    if (guardReadOnly()) return;
     const newTrial: TrialClass = {
       ...trial,
       id: generateId('tri'),
@@ -160,6 +403,7 @@ export default function App() {
   };
 
   const handleUpdateTrialStatus = (id: string, status: TrialStatus) => {
+    if (guardReadOnly()) return;
     setData((prev) => ({
       ...prev,
       trials: prev.trials.map((t) => (t.id === id ? { ...t, status } : t)),
@@ -167,6 +411,7 @@ export default function App() {
   };
 
   const handleDeleteTrial = (id: string) => {
+    if (guardReadOnly()) return;
     setData((prev) => ({
       ...prev,
       trials: prev.trials.filter((t) => t.id !== id),
@@ -175,6 +420,7 @@ export default function App() {
   };
 
   const handleConvertTrialToEnrollment = (trialId: string): Student | null => {
+    if (guardReadOnly()) return null;
     const trial = data.trials.find((t) => t.id === trialId);
     if (!trial) return null;
 
@@ -245,10 +491,12 @@ export default function App() {
       isDemo: false,
     };
 
-    setData((prev) => ({
-      ...prev,
-      students: [newStudent, ...prev.students],
-    }));
+    if (!readOnly) {
+      setData((prev) => ({
+        ...prev,
+        students: [newStudent, ...prev.students],
+      }));
+    }
 
     return newStudent;
   };
@@ -257,6 +505,7 @@ export default function App() {
     studentId: string,
     key: EnrollmentChecklistKey,
   ) => {
+    if (guardReadOnly()) return;
     const now = new Date().toISOString();
     setData((prev) => ({
       ...prev,
@@ -273,6 +522,7 @@ export default function App() {
   };
 
   const handleToggleDocument = (studentId: string, docKey: DocumentKey) => {
+    if (guardReadOnly()) return;
     const now = new Date().toISOString();
     setData((prev) => ({
       ...prev,
@@ -289,6 +539,7 @@ export default function App() {
   };
 
   const handleDeleteStudent = (studentId: string) => {
+    if (guardReadOnly()) return;
     setData((prev) => ({
       ...prev,
       students: prev.students.filter((s) => s.id !== studentId),
@@ -297,6 +548,7 @@ export default function App() {
   };
 
   const handleOpenUniformForStudent = (prefill: UniformPrefill) => {
+    if (guardReadOnly()) return;
     setUniformPrefill(prefill);
     setActiveTab('uniforms');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -306,6 +558,7 @@ export default function App() {
   const handleAddUniformOrder = (
     orderInput: Omit<UniformOrder, 'id' | 'createdAt' | 'updatedAt' | 'status'>,
   ) => {
+    if (guardReadOnly()) return;
     const now = new Date().toISOString();
     const newOrder: UniformOrder = {
       ...orderInput,
@@ -317,7 +570,6 @@ export default function App() {
     };
 
     setData((prev) => {
-      // Sincroniza checklist de uniforme e número da camisa (se Kit Jogo / Goleiro) no aluno vinculado
       const updatedStudents = prev.students.map((s) => {
         const isLinked =
           (orderInput.studentId && s.id === orderInput.studentId) ||
@@ -334,7 +586,9 @@ export default function App() {
             ...s.checklist,
             uniformOrdered: true,
           },
-          jerseyNumber: shouldSetJersey ? (orderInput.shirtNumber ?? s.jerseyNumber) : s.jerseyNumber,
+          jerseyNumber: shouldSetJersey
+            ? (orderInput.shirtNumber ?? s.jerseyNumber)
+            : s.jerseyNumber,
           jerseyOrigin: shouldSetJersey
             ? (orderInput.modality as JerseyOrigin)
             : s.jerseyOrigin,
@@ -351,6 +605,7 @@ export default function App() {
   };
 
   const handleUpdateOrderStatus = (id: string, status: UniformOrderStatus) => {
+    if (guardReadOnly()) return;
     const now = new Date().toISOString();
     setData((prev) => {
       const targetOrder = prev.uniformOrders.find((o) => o.id === id);
@@ -358,7 +613,6 @@ export default function App() {
         o.id === id ? { ...o, status, updatedAt: now } : o,
       );
 
-      // Se entregue, marca automaticamente uniforme atualizado no Semáforo de Campeonatos
       const updatedStudents =
         status === 'Entregue' && targetOrder
           ? prev.students.map((s) => {
@@ -383,6 +637,7 @@ export default function App() {
   };
 
   const handleTogglePaymentStatus = (id: string) => {
+    if (guardReadOnly()) return;
     const now = new Date().toISOString();
     setData((prev) => ({
       ...prev,
@@ -399,6 +654,7 @@ export default function App() {
   };
 
   const handleDeleteOrder = (id: string) => {
+    if (guardReadOnly()) return;
     setData((prev) => ({
       ...prev,
       uniformOrders: prev.uniformOrders.filter((o) => o.id !== id),
@@ -407,6 +663,7 @@ export default function App() {
   };
 
   const handleMarkThursdayBatchOrdered = (): number => {
+    if (guardReadOnly()) return 0;
     const count = data.uniformOrders.filter((o) => o.status === 'Fila Quinta').length;
     if (count === 0) return 0;
     const now = new Date().toISOString();
@@ -427,6 +684,7 @@ export default function App() {
     jerseyNumber: number | null,
     origin: JerseyOrigin | null,
   ) => {
+    if (guardReadOnly()) return;
     const now = new Date().toISOString();
     setData((prev) => ({
       ...prev,
@@ -447,6 +705,7 @@ export default function App() {
     studentId: string,
     field: 'uniformUpdated' | 'registeredOnSite',
   ) => {
+    if (guardReadOnly()) return;
     const now = new Date().toISOString();
     setData((prev) => ({
       ...prev,
@@ -467,6 +726,7 @@ export default function App() {
 
   // --- Handlers Aba 4: NexoControl & Configurações ---
   const handleConfirmNexoImport = (preview: NexoImportPreview) => {
+    if (guardReadOnly()) return;
     setData((prev) => ({
       ...prev,
       students: applyMergedNexoImport(prev.students, preview),
@@ -478,6 +738,7 @@ export default function App() {
   };
 
   const handleUpdateGroupLink = (category: Category, url: string) => {
+    if (guardReadOnly()) return;
     setData((prev) => ({
       ...prev,
       settings: {
@@ -491,6 +752,7 @@ export default function App() {
   };
 
   const handleUpdateTemplate = (key: MessageTemplateKey, value: string) => {
+    if (guardReadOnly()) return;
     setData((prev) => ({
       ...prev,
       settings: {
@@ -505,6 +767,7 @@ export default function App() {
 
   // --- Handlers Recados do Balcão ---
   const handleAddNote = (text: string) => {
+    if (guardReadOnly()) return;
     setData((prev) => ({
       ...prev,
       deskNotes: [
@@ -521,6 +784,7 @@ export default function App() {
   };
 
   const handleToggleNote = (id: string) => {
+    if (guardReadOnly()) return;
     setData((prev) => ({
       ...prev,
       deskNotes: prev.deskNotes.map((n) =>
@@ -530,6 +794,7 @@ export default function App() {
   };
 
   const handleDeleteNote = (id: string) => {
+    if (guardReadOnly()) return;
     setData((prev) => ({
       ...prev,
       deskNotes: prev.deskNotes.filter((n) => n.id !== id),
@@ -537,10 +802,24 @@ export default function App() {
   };
 
   const handleClearDoneNotes = () => {
+    if (guardReadOnly()) return;
     setData((prev) => ({
       ...prev,
       deskNotes: prev.deskNotes.filter((n) => !n.done),
     }));
+  };
+
+  const handleToggleReadOnly = () => {
+    setReadOnly((prev) => {
+      const next = !prev;
+      notify(
+        'info',
+        next
+          ? 'Modo Coordenação (Somente Leitura) ativado.'
+          : 'Modo de edição da secretaria reativado.',
+      );
+      return next;
+    });
   };
 
   return (
@@ -553,6 +832,10 @@ export default function App() {
         onRestoreBackup={handleRestoreBackup}
         onClearDemoData={handleClearDemoData}
         onOpenBirthdays={handleOpenBirthdays}
+        syncStatus={syncStatus}
+        lastSyncedAt={lastSyncedAt}
+        readOnly={readOnly}
+        onToggleReadOnly={handleToggleReadOnly}
         tabCounts={tabCounts}
       />
 
@@ -562,6 +845,7 @@ export default function App() {
             trials={data.trials}
             students={data.students}
             settings={data.settings}
+            readOnly={readOnly}
             onAddTrial={handleAddTrial}
             onUpdateTrialStatus={handleUpdateTrialStatus}
             onDeleteTrial={handleDeleteTrial}
@@ -581,6 +865,7 @@ export default function App() {
             students={data.students}
             settings={data.settings}
             prefill={uniformPrefill}
+            readOnly={readOnly}
             onClearPrefill={() => setUniformPrefill(null)}
             onAddOrder={handleAddUniformOrder}
             onUpdateOrderStatus={handleUpdateOrderStatus}
@@ -594,6 +879,7 @@ export default function App() {
         {activeTab === 'jerseys' && (
           <TabJerseysChampionship
             students={data.students}
+            readOnly={readOnly}
             onAssignJersey={handleAssignJersey}
             onToggleChampionshipField={handleToggleChampionshipField}
             onNotify={notify}
@@ -604,6 +890,12 @@ export default function App() {
           <TabNexoSettings
             students={data.students}
             settings={data.settings}
+            readOnly={readOnly}
+            syncStatus={syncStatus}
+            lastSyncedAt={lastSyncedAt}
+            syncError={syncError}
+            onSupabaseConfigChanged={() => setConfigRevision((r) => r + 1)}
+            onForceSync={() => setConfigRevision((r) => r + 1)}
             onConfirmNexoImport={handleConfirmNexoImport}
             onUpdateGroupLink={handleUpdateGroupLink}
             onUpdateTemplate={handleUpdateTemplate}
@@ -614,6 +906,7 @@ export default function App() {
 
       <DeskNotesDrawer
         notes={data.deskNotes}
+        readOnly={readOnly}
         onAddNote={handleAddNote}
         onToggleNote={handleToggleNote}
         onDeleteNote={handleDeleteNote}

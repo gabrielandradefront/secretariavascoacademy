@@ -4,6 +4,7 @@ import { DeskNote } from '../types/academy';
 
 interface DeskNotesDrawerProps {
   notes: DeskNote[];
+  readOnly: boolean;
   onAddNote: (text: string) => void;
   onToggleNote: (id: string) => void;
   onDeleteNote: (id: string) => void;
@@ -12,6 +13,7 @@ interface DeskNotesDrawerProps {
 
 export function DeskNotesDrawer({
   notes,
+  readOnly,
   onAddNote,
   onToggleNote,
   onDeleteNote,
@@ -32,6 +34,7 @@ export function DeskNotesDrawer({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
     const trimmed = text.trim();
     if (!trimmed) return;
     onAddNote(trimmed);
@@ -99,14 +102,20 @@ export function DeskNotesDrawer({
                 <input
                   id="desk-note-input"
                   type="text"
+                  disabled={readOnly}
                   value={text}
                   onChange={(e) => setText(e.target.value)}
-                  placeholder="Ex.: Pai do Lucas vai trazer RG amanhã às 18h..."
-                  className="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                  placeholder={
+                    readOnly
+                      ? 'Modo Coordenação ativo (somente leitura)'
+                      : 'Ex.: Pai do Lucas vai trazer RG amanhã às 18h...'
+                  }
+                  className="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:bg-slate-100"
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1 rounded-md bg-[#b91c1c] px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#991b1b] whitespace-nowrap shrink-0"
+                  disabled={readOnly}
+                  className="inline-flex items-center gap-1 rounded-md bg-[#b91c1c] px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#991b1b] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0"
                 >
                   <Plus className="h-4 w-4" />
                   <span>Salvar</span>
@@ -139,7 +148,7 @@ export function DeskNotesDrawer({
                 ))}
               </div>
 
-              {doneCount > 0 && (
+              {doneCount > 0 && !readOnly && (
                 <button
                   type="button"
                   onClick={onClearDone}
@@ -164,11 +173,12 @@ export function DeskNotesDrawer({
                   >
                     <button
                       type="button"
+                      disabled={readOnly}
                       onClick={() => onToggleNote(note.id)}
                       aria-label={
                         note.done ? 'Marcar como pendente' : 'Marcar como concluído'
                       }
-                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors ${
+                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                         note.done
                           ? 'border-emerald-600 bg-emerald-600 text-white'
                           : 'border-slate-300 bg-white hover:border-slate-400'
@@ -196,14 +206,16 @@ export function DeskNotesDrawer({
                       </span>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => onDeleteNote(note.id)}
-                      aria-label="Excluir recado"
-                      className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteNote(note.id)}
+                        aria-label="Excluir recado"
+                        className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
                 ))
               )}
