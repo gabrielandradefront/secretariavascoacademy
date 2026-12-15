@@ -16,6 +16,7 @@ import {
   CATEGORIES,
   Category,
   DEFAULT_TEMPLATES,
+  DOCUMENT_ITEMS,
   MessageTemplateKey,
   NexoNewStudentDocMode,
   Student,
@@ -46,6 +47,7 @@ interface TabNexoSettingsProps {
     preview: NexoImportPreview,
     newStudentDocMode: NexoNewStudentDocMode,
   ) => void;
+  onUpdateGeneralGroupLink: (url: string) => void;
   onUpdateGroupLink: (category: Category, url: string) => void;
   onUpdateTemplate: (key: MessageTemplateKey, value: string) => void;
   onUpdateBirthdayArt: (patch: Partial<BirthdayArtConfig>) => void;
@@ -60,7 +62,7 @@ const TEMPLATE_META: {
   {
     key: 'trialConfirmation',
     title: 'Confirmação de Aula Experimental',
-    variables: ['{ALUNO}', '{RESPONSAVEL}', '{CATEGORIA}', '{DATA}', '{HORARIO}'],
+    variables: ['{ALUNO}', '{RESPONSAVEL}', '{CATEGORIA}', '{DATA}', '{HORARIO}', '{LINK_GRUPO}'],
   },
   {
     key: 'welcome',
@@ -70,12 +72,12 @@ const TEMPLATE_META: {
   {
     key: 'uniformArrived',
     title: 'Aviso de Uniforme Chegou',
-    variables: ['{ALUNO}', '{RESPONSAVEL}', '{CATEGORIA}', '{ITEM}', '{TAMANHO}'],
+    variables: ['{ALUNO}', '{RESPONSAVEL}', '{CATEGORIA}', '{ITEM}', '{TAMANHO}', '{LINK_GRUPO}'],
   },
   {
     key: 'documentReminder',
     title: 'Cobrança de Documentos Pendentes',
-    variables: ['{ALUNO}', '{RESPONSAVEL}', '{CATEGORIA}', '{PENDENCIAS}'],
+    variables: ['{ALUNO}', '{RESPONSAVEL}', '{CATEGORIA}', '{PENDENCIAS}', '{LINK_GRUPO}'],
   },
 ];
 
@@ -84,6 +86,7 @@ export function TabNexoSettings({
   settings,
   readOnly,
   onConfirmNexoImport,
+  onUpdateGeneralGroupLink,
   onUpdateGroupLink,
   onUpdateTemplate,
   onUpdateBirthdayArt,
@@ -272,7 +275,7 @@ export function TabNexoSettings({
                     Alunos já matriculados (Documentos OK)
                   </div>
                   <div className="mt-0.5 text-[11px] text-slate-500">
-                    Padrão para carga inicial — marca os 8 documentos como entregues.
+                    Padrão para carga inicial — marca os {DOCUMENT_ITEMS.length} documentos como entregues (Atestado e Laudo ficam como &quot;Sem data&quot; para ajuste retroativo).
                   </div>
                 </div>
               </label>
@@ -627,35 +630,100 @@ export function TabNexoSettings({
         </div>
 
         <div className="grid grid-cols-1 divide-y divide-[#e2e8f0] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-          {/* Links dos grupos WhatsApp por categoria */}
+          {/* Links dos grupos WhatsApp por categoria + Grupo Geral */}
           <div className="p-5 lg:col-span-5">
-            <h3 className="text-sm font-semibold text-slate-900">
-              Links de Convite dos Grupos (Sub 05 a Sub 17)
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Links de Convite dos Grupos
+              </h3>
+              <span className="inline-flex items-center gap-1 text-xs text-emerald-700">
+                <Save className="h-3.5 w-3.5" />
+                <span>Salvamento automático</span>
+              </span>
+            </div>
             <p className="mt-0.5 text-xs text-slate-500">
-              Usado automaticamente na variável <code className="font-mono text-slate-700">{'{LINK_GRUPO}'}</code> e no botão de convite da matrícula.
+              Usado automaticamente na variável <code className="font-mono text-slate-700">{'{LINK_GRUPO}'}</code> e nos botões de convite.
             </p>
 
-            <div className="mt-4 space-y-3">
-              {CATEGORIES.map((cat) => (
-                <div key={cat} className="flex items-center gap-3">
-                  <label
-                    htmlFor={`group-link-${cat}`}
-                    className="w-16 shrink-0 text-xs font-semibold text-slate-700"
-                  >
-                    {cat}
-                  </label>
-                  <input
-                    id={`group-link-${cat}`}
-                    type="url"
-                    disabled={readOnly}
-                    value={settings.groupLinks[cat] ?? ''}
-                    onChange={(e) => onUpdateGroupLink(cat, e.target.value)}
-                    placeholder="https://chat.whatsapp.com/..."
-                    className="flex-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:bg-slate-100"
-                  />
-                </div>
-              ))}
+            {/* Link do Grupo Geral da Escolinha */}
+            <div className="mt-4 rounded-md border border-slate-200 bg-[#f8fafc] p-3">
+              <label
+                htmlFor="group-link-general"
+                className="block text-xs font-semibold text-slate-800"
+              >
+                Link do Grupo Geral da Escolinha
+              </label>
+              <div className="mt-1.5 flex items-center gap-2">
+                <input
+                  id="group-link-general"
+                  type="url"
+                  disabled={readOnly}
+                  value={settings.generalGroupLink ?? ''}
+                  onChange={(e) => onUpdateGeneralGroupLink(e.target.value)}
+                  placeholder="https://chat.whatsapp.com/..."
+                  className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:bg-slate-100"
+                />
+                <button
+                  type="button"
+                  disabled={!settings.generalGroupLink?.trim()}
+                  onClick={async () => {
+                    const link = settings.generalGroupLink?.trim();
+                    if (!link) return;
+                    const ok = await copyToClipboard(link);
+                    if (ok) {
+                      onNotify('success', 'Link do Grupo Geral da Escolinha copiado.');
+                    }
+                  }}
+                  title="Copiar Link do Grupo Geral da Escolinha"
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap shrink-0"
+                >
+                  <Copy className="h-3 w-3 text-slate-500" />
+                  <span>Copiar</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Links por categoria (Sub 05 a Sub 17) */}
+            <div className="mt-4 space-y-2.5 border-t border-slate-100 pt-4">
+              {CATEGORIES.map((cat) => {
+                const catLink = settings.groupLinks[cat] ?? '';
+                return (
+                  <div key={cat} className="flex items-center gap-2.5">
+                    <label
+                      htmlFor={`group-link-${cat}`}
+                      className="w-14 shrink-0 text-xs font-semibold text-slate-700"
+                    >
+                      {cat}
+                    </label>
+                    <input
+                      id={`group-link-${cat}`}
+                      type="url"
+                      disabled={readOnly}
+                      value={catLink}
+                      onChange={(e) => onUpdateGroupLink(cat, e.target.value)}
+                      placeholder="https://chat.whatsapp.com/..."
+                      className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:bg-slate-100"
+                    />
+                    <button
+                      type="button"
+                      disabled={!catLink.trim()}
+                      onClick={async () => {
+                        const trimmed = catLink.trim();
+                        if (!trimmed) return;
+                        const ok = await copyToClipboard(trimmed);
+                        if (ok) {
+                          onNotify('success', `Link do grupo ${cat} copiado.`);
+                        }
+                      }}
+                      title={`Copiar link do grupo ${cat}`}
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap shrink-0"
+                    >
+                      <Copy className="h-3 w-3 text-slate-500" />
+                      <span>Copiar</span>
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </div>
 

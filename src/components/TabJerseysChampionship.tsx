@@ -540,10 +540,14 @@ export function TabJerseysChampionship({
                         </span>
                       ) : (
                         <div className="text-xs text-red-700">
-                          Falta:{' '}
+                          Pendência:{' '}
                           {[
                             !student.documents.eletrocardiograma && 'Eletro',
-                            !student.documents.atestadoMedico && 'Atestado',
+                            !student.documents.atestadoMedico
+                              ? 'Atestado'
+                              : evalResult.blockers.includes('Atestado Médico (vencido)')
+                                ? 'Atestado vencido'
+                                : null,
                             !student.documents.rgAluno && 'RG',
                           ]
                             .filter(Boolean)

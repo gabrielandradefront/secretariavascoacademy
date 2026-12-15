@@ -38,16 +38,40 @@ export type DocumentKey =
   | 'decEscolar'
   | 'eletrocardiograma'
   | 'atestadoMedico'
+  | 'laudo'
   | 'contratoAssinado';
 
-export const DOCUMENT_ITEMS: { key: DocumentKey; label: string; shortLabel: string; championshipRequired?: boolean }[] = [
+export type ValidityDocumentKey = 'atestadoMedico' | 'laudo';
+
+export const VALIDITY_DOCUMENT_KEYS: ValidityDocumentKey[] = [
+  'atestadoMedico',
+  'laudo',
+];
+
+export interface DocumentValidityRecord {
+  issuedAt: string; // YYYY-MM-DD
+  expiresAt: string; // YYYY-MM-DD (+6 meses)
+}
+
+export type DocumentValidityMap = Partial<
+  Record<ValidityDocumentKey, DocumentValidityRecord>
+>;
+
+export const DOCUMENT_ITEMS: {
+  key: DocumentKey;
+  label: string;
+  shortLabel: string;
+  championshipRequired?: boolean;
+  hasValidity?: boolean;
+}[] = [
   { key: 'rgAluno', label: 'RG do Aluno', shortLabel: 'RG Aluno', championshipRequired: true },
   { key: 'certidao', label: 'Certidão de Nascimento', shortLabel: 'Certidão' },
   { key: 'rgResp', label: 'RG do Responsável', shortLabel: 'RG Resp.' },
   { key: 'comprovRes', label: 'Comprovante de Residência', shortLabel: 'Comprov. Res.' },
   { key: 'decEscolar', label: 'Declaração Escolar', shortLabel: 'Dec. Escolar' },
   { key: 'eletrocardiograma', label: 'Eletrocardiograma', shortLabel: 'Eletrocardiograma', championshipRequired: true },
-  { key: 'atestadoMedico', label: 'Atestado Médico', shortLabel: 'Atestado Médico', championshipRequired: true },
+  { key: 'atestadoMedico', label: 'Atestado Médico', shortLabel: 'Atestado Médico', championshipRequired: true, hasValidity: true },
+  { key: 'laudo', label: 'Laudo', shortLabel: 'Laudo', hasValidity: true },
   { key: 'contratoAssinado', label: 'Contrato Assinado', shortLabel: 'Contrato Assinado' },
 ];
 
@@ -101,6 +125,7 @@ export interface Student {
   classesSchedule: string;
   checklist: EnrollmentChecklist;
   documents: DocumentChecklist;
+  documentValidity?: DocumentValidityMap;
   championship: ChampionshipStatus;
   jerseyNumber: number | null;
   jerseyOrigin: JerseyOrigin | null;
@@ -208,6 +233,7 @@ export interface BirthdayArtConfig {
 }
 
 export interface AcademySettings {
+  generalGroupLink: string;
   groupLinks: Record<Category, string>;
   templates: MessageTemplates;
   birthdayArt: BirthdayArtConfig;
@@ -232,6 +258,8 @@ export interface UniformPrefill {
   guardianName: string;
   whatsapp: string;
 }
+
+export const DEFAULT_GENERAL_GROUP_LINK = '';
 
 export const DEFAULT_GROUP_LINKS: Record<Category, string> = {
   'Sub 05': 'https://chat.whatsapp.com/vasco-bangu-sub05',
@@ -283,6 +311,7 @@ export function createEmptyDocuments(): DocumentChecklist {
     decEscolar: false,
     eletrocardiograma: false,
     atestadoMedico: false,
+    laudo: false,
     contratoAssinado: false,
   };
 }
@@ -296,6 +325,7 @@ export function createAllDocumentsCompleted(): DocumentChecklist {
     decEscolar: true,
     eletrocardiograma: true,
     atestadoMedico: true,
+    laudo: true,
     contratoAssinado: true,
   };
 }

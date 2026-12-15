@@ -4,7 +4,9 @@ import {
   ActiveTab,
   BirthdayArtConfig,
   Category,
+  DOCUMENT_ITEMS,
   DocumentKey,
+  DocumentValidityMap,
   EnrollmentChecklistKey,
   JerseyOrigin,
   MessageTemplateKey,
@@ -15,6 +17,8 @@ import {
   UniformOrder,
   UniformOrderStatus,
   UniformPrefill,
+  VALIDITY_DOCUMENT_KEYS,
+  ValidityDocumentKey,
   createAllDocumentsCompleted,
   createEmptyChecklist,
   createEmptyDocuments,
@@ -32,10 +36,14 @@ import {
   getSupabaseClient,
 } from './services/supabaseClient';
 import {
+  addMonthsIso,
   evaluateChampionshipEligibility,
   generateId,
   getChecklistProgress,
+  getDocumentValidityInfo,
   getReferenceYear,
+  getTodayIso,
+  isValidityDocumentKey,
 } from './utils/category';
 import {
   NexoImportPreview,
@@ -452,6 +460,7 @@ export default function App() {
       classesSchedule: '',
       checklist: createEmptyChecklist(),
       documents: createEmptyDocuments(),
+      documentValidity: {},
       championship: {
         uniformUpdated: false,
         registeredOnSite: false,
@@ -496,6 +505,7 @@ export default function App() {
       classesSchedule: input.classesSchedule,
       checklist: createEmptyChecklist(),
       documents: createEmptyDocuments(),
+      documentValidity: {},
       championship: {
         uniformUpdated: false,
         registeredOnSite: false,
@@ -540,18 +550,89 @@ export default function App() {
   const handleToggleDocument = (studentId: string, docKey: DocumentKey) => {
     if (guardReadOnly()) return;
     const now = new Date().toISOString();
+    const todayIso = getTodayIso();
+
     setData((prev) => ({
       ...prev,
-      students: prev.students.map((s) =>
-        s.id === studentId
-          ? {
-              ...s,
-              documents: { ...s.documents, [docKey]: !s.documents[docKey] },
-              updatedAt: now,
-            }
-          : s,
-      ),
+      students: prev.students.map((s) => {
+        if (s.id !== studentId) return s;
+        const nextChecked = !s.documents[docKey];
+        let nextValidity: DocumentValidityMap | undefined = s.documentValidity;
+
+        if (nextChecked && isValidityDocumentKey(docKey)) {
+          const existingIssued = s.documentValidity?.[docKey]?.issuedAt;
+          if (!existingIssued) {
+            nextValidity = {
+              ...(s.documentValidity ?? {}),
+              [docKey]: {
+                issuedAt: todayIso,
+                expiresAt: addMonthsIso(todayIso, 6),
+              },
+            };
+          }
+        }
+
+        return {
+          ...s,
+          documents: { ...s.documents, [docKey]: nextChecked },
+          documentValidity: nextValidity,
+          updatedAt: now,
+        };
+      }),
     }));
+  };
+
+  const handleUpdateDocumentIssuedDate = (
+    studentId: string,
+    docKey: ValidityDocumentKey,
+    issuedAt: string,
+  ) => {
+    if (guardReadOnly()) return;
+    const now = new Date().toISOString();
+    const trimmed = issuedAt.trim();
+
+    setData((prev) => ({
+      ...prev,
+      students: prev.students.map((s) => {
+        if (s.id !== studentId) return s;
+        const nextValidity: DocumentValidityMap = { ...(s.documentValidity ?? {}) };
+
+        if (!trimmed) {
+          delete nextValidity[docKey];
+          return {
+            ...s,
+            documentValidity: nextValidity,
+            updatedAt: now,
+          };
+        }
+
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+          return s;
+        }
+
+        nextValidity[docKey] = {
+          issuedAt: trimmed,
+          expiresAt: addMonthsIso(trimmed, 6),
+        };
+
+        return {
+          ...s,
+          documents: { ...s.documents, [docKey]: true },
+          documentValidity: nextValidity,
+          updatedAt: now,
+        };
+      }),
+    }));
+  };
+
+  const clearExpiredValidityForDocsOk = (student: Student): DocumentValidityMap => {
+    const next: DocumentValidityMap = { ...(student.documentValidity ?? {}) };
+    for (const key of VALIDITY_DOCUMENT_KEYS) {
+      if (getDocumentValidityInfo(student, key).state === 'expired') {
+        delete next[key];
+      }
+    }
+    return next;
   };
 
   const handleMarkStudentDocsOk = (studentId: string) => {
@@ -565,13 +646,17 @@ export default function App() {
           ? {
               ...s,
               documents: createAllDocumentsCompleted(),
+              documentValidity: clearExpiredValidityForDocsOk(s),
               updatedAt: now,
             }
           : s,
       ),
     }));
     if (target) {
-      notify('success', `Todos os 8 documentos de ${target.name} marcados como OK.`);
+      notify(
+        'success',
+        `Todos os ${DOCUMENT_ITEMS.length} documentos de ${target.name} marcados como OK.`,
+      );
     }
   };
 
@@ -587,6 +672,7 @@ export default function App() {
           ? {
               ...s,
               documents: createAllDocumentsCompleted(),
+              documentValidity: clearExpiredValidityForDocsOk(s),
               updatedAt: now,
             }
           : s,
@@ -594,7 +680,7 @@ export default function App() {
     }));
     notify(
       'success',
-      `Documentação regularizada (8/8 OK) para ${studentIds.length} aluno(s).`,
+      `Documentação regularizada (${DOCUMENT_ITEMS.length}/${DOCUMENT_ITEMS.length} OK) para ${studentIds.length} aluno(s).`,
     );
   };
 
@@ -801,6 +887,17 @@ export default function App() {
     );
   };
 
+  const handleUpdateGeneralGroupLink = (url: string) => {
+    if (guardReadOnly()) return;
+    setData((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        generalGroupLink: url,
+      },
+    }));
+  };
+
   const handleUpdateGroupLink = (category: Category, url: string) => {
     if (guardReadOnly()) return;
     setData((prev) => ({
@@ -937,6 +1034,7 @@ export default function App() {
             onAddDirectStudent={handleAddDirectStudent}
             onToggleChecklist={handleToggleChecklist}
             onToggleDocument={handleToggleDocument}
+            onUpdateDocumentIssuedDate={handleUpdateDocumentIssuedDate}
             onMarkStudentDocsOk={handleMarkStudentDocsOk}
             onMarkAllDocsOk={handleMarkAllDocsOk}
             onDeleteStudent={handleDeleteStudent}
@@ -978,6 +1076,7 @@ export default function App() {
             settings={data.settings}
             readOnly={readOnly}
             onConfirmNexoImport={handleConfirmNexoImport}
+            onUpdateGeneralGroupLink={handleUpdateGeneralGroupLink}
             onUpdateGroupLink={handleUpdateGroupLink}
             onUpdateTemplate={handleUpdateTemplate}
             onUpdateBirthdayArt={handleUpdateBirthdayArt}

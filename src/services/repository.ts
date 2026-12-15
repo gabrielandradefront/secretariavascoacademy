@@ -1,9 +1,16 @@
 import {
   AcademyData,
   DEFAULT_BIRTHDAY_ART_CONFIG,
+  DEFAULT_GENERAL_GROUP_LINK,
   DEFAULT_GROUP_LINKS,
   DEFAULT_TEMPLATES,
+  DocumentChecklist,
+  DocumentKey,
+  DocumentValidityMap,
+  Student,
+  VALIDITY_DOCUMENT_KEYS,
 } from '../types/academy';
+import { addMonthsIso } from '../utils/category';
 import { createSeedData } from '../data/seedData';
 
 const STORAGE_KEY = 'vasco_academy_bangu_panel_v1';
@@ -38,6 +45,57 @@ export function isCloudPayloadEmpty(raw: unknown): boolean {
   return !hasKnownSection;
 }
 
+function normalizeStudent(student: Student): Student {
+  const rawDocs = (student.documents ?? {}) as Partial<Record<DocumentKey, boolean>>;
+  const hadAllLegacyDocs =
+    Boolean(rawDocs.rgAluno) &&
+    Boolean(rawDocs.certidao) &&
+    Boolean(rawDocs.rgResp) &&
+    Boolean(rawDocs.comprovRes) &&
+    Boolean(rawDocs.decEscolar) &&
+    Boolean(rawDocs.eletrocardiograma) &&
+    Boolean(rawDocs.atestadoMedico) &&
+    Boolean(rawDocs.contratoAssinado);
+
+  const documents: DocumentChecklist = {
+    rgAluno: Boolean(rawDocs.rgAluno),
+    certidao: Boolean(rawDocs.certidao),
+    rgResp: Boolean(rawDocs.rgResp),
+    comprovRes: Boolean(rawDocs.comprovRes),
+    decEscolar: Boolean(rawDocs.decEscolar),
+    eletrocardiograma: Boolean(rawDocs.eletrocardiograma),
+    atestadoMedico: Boolean(rawDocs.atestadoMedico),
+    laudo: typeof rawDocs.laudo === 'boolean' ? rawDocs.laudo : hadAllLegacyDocs,
+    contratoAssinado: Boolean(rawDocs.contratoAssinado),
+  };
+
+  const rawValidity = student.documentValidity ?? {};
+  const documentValidity: DocumentValidityMap = {};
+  for (const key of VALIDITY_DOCUMENT_KEYS) {
+    const rec = rawValidity[key];
+    if (
+      rec &&
+      typeof rec.issuedAt === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(rec.issuedAt)
+    ) {
+      documentValidity[key] = {
+        issuedAt: rec.issuedAt,
+        expiresAt:
+          typeof rec.expiresAt === 'string' &&
+          /^\d{4}-\d{2}-\d{2}$/.test(rec.expiresAt)
+            ? rec.expiresAt
+            : addMonthsIso(rec.issuedAt, 6),
+      };
+    }
+  }
+
+  return {
+    ...student,
+    documents,
+    documentValidity,
+  };
+}
+
 export function hydrateData(raw: Partial<AcademyData> | null | undefined): AcademyData {
   if (!raw || typeof raw !== 'object') {
     return createSeedData();
@@ -47,10 +105,14 @@ export function hydrateData(raw: Partial<AcademyData> | null | undefined): Acade
     schemaVersion: typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 1,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
     trials: Array.isArray(raw.trials) ? raw.trials : [],
-    students: Array.isArray(raw.students) ? raw.students : [],
+    students: Array.isArray(raw.students) ? raw.students.map(normalizeStudent) : [],
     uniformOrders: Array.isArray(raw.uniformOrders) ? raw.uniformOrders : [],
     deskNotes: Array.isArray(raw.deskNotes) ? raw.deskNotes : [],
     settings: {
+      generalGroupLink:
+        typeof raw.settings?.generalGroupLink === 'string'
+          ? raw.settings.generalGroupLink
+          : DEFAULT_GENERAL_GROUP_LINK,
       groupLinks: {
         ...DEFAULT_GROUP_LINKS,
         ...(raw.settings?.groupLinks ?? {}),

@@ -1,10 +1,16 @@
 import {
   AcademyData,
   DEFAULT_BIRTHDAY_ART_CONFIG,
+  DEFAULT_GENERAL_GROUP_LINK,
   DEFAULT_GROUP_LINKS,
   DEFAULT_TEMPLATES,
 } from '../types/academy';
-import { calculateCategory } from '../utils/category';
+import { addMonthsIso, calculateCategory, getTodayIso } from '../utils/category';
+
+function offsetDaysIso(baseDate: Date, deltaDays: number): string {
+  const d = new Date(baseDate.getTime() + deltaDays * 86400000);
+  return getTodayIso(d);
+}
 
 export function createSeedData(): AcademyData {
   const now = new Date();
@@ -16,10 +22,16 @@ export function createSeedData(): AcademyData {
   const tomorrow = new Date(now.getTime() + 86400000);
   const tomorrowIso = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
 
+  // Datas de emissão de exemplo cobrindo os 3 estados (válido, a vencer <= 30d e vencido)
+  const validIssued = offsetDaysIso(now, -45); // ~4.5 meses restantes
+  const validLaudoIssued = offsetDaysIso(now, -20);
+  const expiringIssued = offsetDaysIso(now, -165); // ~18 dias restantes
+  const expiredIssued = offsetDaysIso(now, -210); // vencido há ~30 dias
+
   // 3 alunos realistas cobrindo:
   // 1) Apto para jogar + aniversariante do mês + transição de Sub (2015: Sub 11 -> Sub 13 em 2027)
-  // 2) Checklist em andamento + dossiê parcial + uniforme em Fila Quinta (2017: Sub 09 -> Sub 11 em 2027)
-  // 3) Uniforme chegou (pronto para aviso) + falta eletro/inscrição no site (2014: Sub 13)
+  // 2) Checklist em andamento + dossiê parcial + atestado prestes a vencer (2017: Sub 09 -> Sub 11 em 2027)
+  // 3) Uniforme chegou (pronto para aviso) + atestado vencido + falta eletro/inscrição no site (2014: Sub 13)
   const stu1Birth = `2015-${currentMonth}-19`;
   const stu2Birth = `2017-${nextMonth}-07`;
   const stu3Birth = `2014-${currentMonth}-26`;
@@ -79,7 +91,18 @@ export function createSeedData(): AcademyData {
           decEscolar: true,
           eletrocardiograma: true,
           atestadoMedico: true,
+          laudo: true,
           contratoAssinado: true,
+        },
+        documentValidity: {
+          atestadoMedico: {
+            issuedAt: validIssued,
+            expiresAt: addMonthsIso(validIssued, 6),
+          },
+          laudo: {
+            issuedAt: validLaudoIssued,
+            expiresAt: addMonthsIso(validLaudoIssued, 6),
+          },
         },
         championship: {
           uniformUpdated: true,
@@ -114,7 +137,14 @@ export function createSeedData(): AcademyData {
           decEscolar: false,
           eletrocardiograma: false,
           atestadoMedico: true,
+          laudo: false,
           contratoAssinado: true,
+        },
+        documentValidity: {
+          atestadoMedico: {
+            issuedAt: expiringIssued,
+            expiresAt: addMonthsIso(expiringIssued, 6),
+          },
         },
         championship: {
           uniformUpdated: false,
@@ -149,7 +179,14 @@ export function createSeedData(): AcademyData {
           decEscolar: true,
           eletrocardiograma: false,
           atestadoMedico: true,
+          laudo: true,
           contratoAssinado: true,
+        },
+        documentValidity: {
+          atestadoMedico: {
+            issuedAt: expiredIssued,
+            expiresAt: addMonthsIso(expiredIssued, 6),
+          },
         },
         championship: {
           uniformUpdated: true,
@@ -229,6 +266,7 @@ export function createSeedData(): AcademyData {
       },
     ],
     settings: {
+      generalGroupLink: DEFAULT_GENERAL_GROUP_LINK,
       groupLinks: { ...DEFAULT_GROUP_LINKS },
       templates: { ...DEFAULT_TEMPLATES },
       birthdayArt: { ...DEFAULT_BIRTHDAY_ART_CONFIG },

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Copy,
   UserPlus,
@@ -13,6 +13,9 @@ import {
   Plus,
   Link as LinkIcon,
   Calendar,
+  AlertCircle,
+  Clock,
+  X,
 } from 'lucide-react';
 import {
   AcademySettings,
@@ -26,12 +29,18 @@ import {
   TrialClass,
   TrialStatus,
   UniformPrefill,
+  VALIDITY_DOCUMENT_KEYS,
+  ValidityDocumentKey,
 } from '../types/academy';
 import {
+  DocumentValidityState,
   calculateCategory,
   formatDateBR,
   getChecklistProgress,
+  getDocumentValidityInfo,
   getMissingDocuments,
+  hasExpiringOrExpiredExam,
+  isValidityDocumentKey,
 } from '../utils/category';
 import { copyToClipboard, renderTemplate } from '../utils/templates';
 
@@ -54,11 +63,31 @@ interface TabTrialsEnrollmentsProps {
   }) => Student;
   onToggleChecklist: (studentId: string, key: EnrollmentChecklistKey) => void;
   onToggleDocument: (studentId: string, docKey: DocumentKey) => void;
+  onUpdateDocumentIssuedDate: (
+    studentId: string,
+    docKey: ValidityDocumentKey,
+    issuedAt: string,
+  ) => void;
   onMarkStudentDocsOk: (studentId: string) => void;
   onMarkAllDocsOk: (studentIds: string[]) => void;
   onDeleteStudent: (studentId: string) => void;
   onOpenUniformForStudent: (prefill: UniformPrefill) => void;
   onNotify: (type: 'success' | 'error' | 'info', text: string) => void;
+}
+
+function getValidityBadgeClass(state: DocumentValidityState): string {
+  switch (state) {
+    case 'valid':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-800';
+    case 'expiring':
+      return 'border-amber-300 bg-amber-50 text-amber-800';
+    case 'expired':
+      return 'border-red-300 bg-red-50 text-red-800';
+    case 'no_date':
+      return 'border-slate-300 bg-slate-100 text-slate-600';
+    default:
+      return 'border-slate-200 bg-slate-50 text-slate-500';
+  }
 }
 
 export function TabTrialsEnrollments({
@@ -73,6 +102,7 @@ export function TabTrialsEnrollments({
   onAddDirectStudent,
   onToggleChecklist,
   onToggleDocument,
+  onUpdateDocumentIssuedDate,
   onMarkStudentDocsOk,
   onMarkAllDocsOk,
   onDeleteStudent,
@@ -99,10 +129,30 @@ export function TabTrialsEnrollments({
   // Filtros e expansão dos cards de Matrícula
   const [studentSearch, setStudentSearch] = useState('');
   const [studentCategoryFilter, setStudentCategoryFilter] = useState<Category | 'Todas'>('Todas');
-  const [studentStatusFilter, setStudentStatusFilter] = useState<'all' | 'pending' | 'complete'>('all');
+  const [studentStatusFilter, setStudentStatusFilter] = useState<
+    'all' | 'pending' | 'complete' | 'expiring'
+  >('all');
   const [expandedDocs, setExpandedDocs] = useState<Record<string, boolean>>({});
   const [highlightedStudentId, setHighlightedStudentId] = useState<string | null>(null);
   const [confirmDeleteStudentId, setConfirmDeleteStudentId] = useState<string | null>(null);
+  const dateInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  const focusValidityDateInput = (studentId: string, docKey: ValidityDocumentKey) => {
+    setExpandedDocs((prev) => ({ ...prev, [studentId]: true }));
+    window.setTimeout(() => {
+      const input = dateInputRefs.current[`${studentId}:${docKey}`];
+      if (input) {
+        input.focus();
+        if (typeof input.showPicker === 'function') {
+          try {
+            input.showPicker();
+          } catch {
+            // Navegadores que bloqueiam showPicker sem gesto direto mantêm o foco no campo
+          }
+        }
+      }
+    }, 60);
+  };
 
   const computedTrialCategory: Category | null = trialBirthDate
     ? calculateCategory(trialBirthDate)
@@ -166,12 +216,15 @@ export function TabTrialsEnrollments({
   };
 
   const handleCopyTrialConfirmation = async (trial: TrialClass) => {
+    const groupLink =
+      settings.generalGroupLink?.trim() || settings.groupLinks[trial.category] || '';
     const message = renderTemplate(settings.templates.trialConfirmation, {
       ALUNO: trial.studentName,
       RESPONSAVEL: trial.guardianName,
       CATEGORIA: trial.category,
       DATA: formatDateBR(trial.scheduledDate),
       HORARIO: trial.scheduledTime || 'a combinar',
+      LINK_GRUPO: groupLink,
     });
     const ok = await copyToClipboard(message);
     if (ok) {
@@ -199,7 +252,10 @@ export function TabTrialsEnrollments({
   };
 
   const handleCopyWelcome = async (student: Student) => {
-    const groupLink = settings.groupLinks[student.category] || '';
+    const groupLink =
+      settings.groupLinks[student.category]?.trim() ||
+      settings.generalGroupLink?.trim() ||
+      '';
     const message = renderTemplate(settings.templates.welcome, {
       ALUNO: student.name,
       RESPONSAVEL: student.guardianName,
@@ -215,7 +271,10 @@ export function TabTrialsEnrollments({
   };
 
   const handleCopyGroupLink = async (student: Student) => {
-    const link = settings.groupLinks[student.category];
+    const link =
+      settings.groupLinks[student.category]?.trim() ||
+      settings.generalGroupLink?.trim() ||
+      '';
     if (!link) {
       onNotify('error', `Link do grupo ${student.category} não configurado na Aba 4.`);
       return;
@@ -236,11 +295,14 @@ export function TabTrialsEnrollments({
     }
 
     const pendingList = missing.map((item) => `• ${item}`).join('\n');
+    const groupLink =
+      settings.generalGroupLink?.trim() || settings.groupLinks[student.category] || '';
     const message = renderTemplate(settings.templates.documentReminder, {
       ALUNO: student.name,
       RESPONSAVEL: student.guardianName,
       CATEGORIA: student.category,
       PENDENCIAS: pendingList,
+      LINK_GRUPO: groupLink,
     });
 
     const ok = await copyToClipboard(message);
@@ -258,15 +320,23 @@ export function TabTrialsEnrollments({
       .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate));
   }, [trials, trialFilter]);
 
+  const examsAttentionCount = useMemo(
+    () => students.filter((s) => hasExpiringOrExpiredExam(s)).length,
+    [students],
+  );
+
   const filteredStudents = useMemo(() => {
     const q = studentSearch.trim().toLowerCase();
-    return students.filter((s) => {
+    const list = students.filter((s) => {
       if (studentCategoryFilter !== 'Todas' && s.category !== studentCategoryFilter) {
         return false;
       }
       const prog = getChecklistProgress(s);
       if (studentStatusFilter === 'pending' && prog.isComplete) return false;
       if (studentStatusFilter === 'complete' && !prog.isComplete) return false;
+      if (studentStatusFilter === 'expiring' && !hasExpiringOrExpiredExam(s)) {
+        return false;
+      }
 
       if (q) {
         const hay = `${s.name} ${s.guardianName} ${s.whatsapp} ${s.category}`.toLowerCase();
@@ -274,6 +344,17 @@ export function TabTrialsEnrollments({
       }
       return true;
     });
+
+    if (studentStatusFilter === 'expiring') {
+      const getMinDays = (s: Student) => {
+        const vals = VALIDITY_DOCUMENT_KEYS.map((k) => getDocumentValidityInfo(s, k).daysRemaining)
+          .filter((d): d is number => d !== null);
+        return vals.length > 0 ? Math.min(...vals) : 9999;
+      };
+      return [...list].sort((a, b) => getMinDays(a) - getMinDays(b));
+    }
+
+    return list;
   }, [students, studentSearch, studentCategoryFilter, studentStatusFilter]);
 
   const filteredStudentsPendingDocsIds = useMemo(
@@ -753,12 +834,43 @@ export function TabTrialsEnrollments({
               ))}
             </div>
 
+            <button
+              type="button"
+              onClick={() =>
+                setStudentStatusFilter((prev) =>
+                  prev === 'expiring' ? 'all' : 'expiring',
+                )
+              }
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                studentStatusFilter === 'expiring'
+                  ? 'border-[#b91c1c] bg-red-50 text-[#b91c1c]'
+                  : examsAttentionCount > 0
+                    ? 'border-amber-200 bg-amber-50/70 text-amber-800 hover:border-amber-300 hover:bg-amber-50'
+                    : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+              title="Filtrar alunos com Atestado Médico ou Laudo vencido ou vencendo em até 30 dias"
+            >
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              <span>Exames Vencidos / A Vencer</span>
+              <span
+                className={`rounded px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none ${
+                  studentStatusFilter === 'expiring'
+                    ? 'bg-[#b91c1c] text-white'
+                    : examsAttentionCount > 0
+                      ? 'bg-amber-200/80 text-amber-900'
+                      : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                {examsAttentionCount}
+              </span>
+            </button>
+
             {!readOnly && filteredStudentsPendingDocsIds.length > 0 && (
               <button
                 type="button"
                 onClick={() => onMarkAllDocsOk(filteredStudentsPendingDocsIds)}
                 className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-800 transition-colors hover:border-emerald-300 hover:bg-emerald-100 whitespace-nowrap"
-                title="Marcar todos os 8 documentos como entregues para os alunos exibidos"
+                title={`Marcar todos os ${DOCUMENT_ITEMS.length} documentos como entregues para os alunos exibidos`}
               >
                 <CheckCheck className="h-3.5 w-3.5 text-emerald-700" />
                 <span>
@@ -1038,33 +1150,67 @@ export function TabTrialsEnrollments({
                   {/* Barra expansível do Dossiê de Documentos & Exames */}
                   <div className="border-t border-slate-100 px-5 py-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedDocs((prev) => ({
-                            ...prev,
-                            [student.id]: !prev[student.id],
-                          }))
-                        }
-                        className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 transition-colors hover:text-slate-950"
-                      >
-                        <FileText className="h-3.5 w-3.5 text-slate-400" />
-                        <span>Dossiê de Documentos & Exames</span>
-                        <span
-                          className={`tabular-nums font-semibold ${
-                            missingDocs.length === 0
-                              ? 'text-emerald-700'
-                              : 'text-amber-700'
-                          }`}
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedDocs((prev) => ({
+                              ...prev,
+                              [student.id]: !prev[student.id],
+                            }))
+                          }
+                          className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 transition-colors hover:text-slate-950"
                         >
-                          ({deliveredDocsCount}/{DOCUMENT_ITEMS.length} entregues)
-                        </span>
-                        {isDocsOpen ? (
-                          <ChevronUp className="h-3.5 w-3.5 text-slate-400" />
-                        ) : (
-                          <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
-                        )}
-                      </button>
+                          <FileText className="h-3.5 w-3.5 text-slate-400" />
+                          <span>Dossiê de Documentos & Exames</span>
+                          <span
+                            className={`tabular-nums font-semibold ${
+                              missingDocs.length === 0
+                                ? 'text-emerald-700'
+                                : 'text-amber-700'
+                            }`}
+                          >
+                            ({deliveredDocsCount}/{DOCUMENT_ITEMS.length} entregues)
+                          </span>
+                          {isDocsOpen ? (
+                            <ChevronUp className="h-3.5 w-3.5 text-slate-400" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                          )}
+                        </button>
+
+                        {/* Etiquetas de validade visíveis direto na linha do aluno */}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {VALIDITY_DOCUMENT_KEYS.map((vKey) => {
+                            const info = getDocumentValidityInfo(student, vKey);
+                            if (info.state === 'not_delivered') return null;
+                            const shortName = vKey === 'atestadoMedico' ? 'Atestado' : 'Laudo';
+                            const labelText =
+                              info.state === 'expired'
+                                ? info.badgeLabel
+                                : `${shortName}: ${info.badgeLabel}`;
+
+                            return (
+                              <button
+                                key={vKey}
+                                type="button"
+                                onClick={() => focusValidityDateInput(student.id, vKey)}
+                                title={
+                                  info.state === 'no_date'
+                                    ? `Clique para informar a data de emissão de ${shortName}`
+                                    : `Emissão: ${formatDateBR(info.issuedAt)} · Vencimento: ${formatDateBR(info.expiresAt)} (clique para editar)`
+                                }
+                                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition-opacity hover:opacity-85 ${getValidityBadgeClass(
+                                  info.state,
+                                )}`}
+                              >
+                                <Clock className="h-3 w-3 shrink-0" />
+                                <span>{labelText}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
 
                       {missingDocs.length > 0 ? (
                         <div className="flex flex-wrap items-center gap-2">
@@ -1073,7 +1219,7 @@ export function TabTrialsEnrollments({
                               type="button"
                               onClick={() => onMarkStudentDocsOk(student.id)}
                               className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 transition-colors hover:border-emerald-300 hover:bg-emerald-100 whitespace-nowrap"
-                              title="Marcar todos os 8 documentos deste aluno como entregues"
+                              title={`Marcar todos os ${DOCUMENT_ITEMS.length} documentos deste aluno como entregues`}
                             >
                               <Check className="h-3 w-3 text-emerald-700" />
                               <span>Marcar Docs OK</span>
@@ -1100,35 +1246,169 @@ export function TabTrialsEnrollments({
                     </div>
 
                     {isDocsOpen && (
-                      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-4">
-                        {DOCUMENT_ITEMS.map((doc) => {
-                          const checked = student.documents[doc.key];
-                          return (
-                            <label
-                              key={doc.key}
-                              className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs transition-colors ${
-                                readOnly ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
-                              } ${
-                                checked
-                                  ? 'border-emerald-200 bg-emerald-50/50 text-emerald-900'
-                                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                              }`}
-                            >
-                              <input
-                                type="checkbox"
-                                disabled={readOnly}
-                                checked={checked}
-                                onChange={() =>
-                                  onToggleDocument(student.id, doc.key)
-                                }
-                                className="h-3.5 w-3.5 rounded border-slate-300 accent-emerald-700 disabled:cursor-not-allowed"
-                              />
-                              <span className="truncate font-medium">
-                                {doc.shortLabel}
-                              </span>
-                            </label>
-                          );
-                        })}
+                      <div className="mt-3 space-y-2.5 border-t border-slate-100 pt-3">
+                        {/* Documentos padrão */}
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                          {DOCUMENT_ITEMS.filter((doc) => !doc.hasValidity).map((doc) => {
+                            const checked = student.documents[doc.key];
+                            return (
+                              <label
+                                key={doc.key}
+                                className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs transition-colors ${
+                                  readOnly ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
+                                } ${
+                                  checked
+                                    ? 'border-emerald-200 bg-emerald-50/50 text-emerald-900'
+                                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  disabled={readOnly}
+                                  checked={checked}
+                                  onChange={() =>
+                                    onToggleDocument(student.id, doc.key)
+                                  }
+                                  className="h-3.5 w-3.5 rounded border-slate-300 accent-emerald-700 disabled:cursor-not-allowed"
+                                />
+                                <span className="truncate font-medium">
+                                  {doc.shortLabel}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+
+                        {/* Exames com controle de validade de 6 meses (Atestado Médico & Laudo) */}
+                        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                          {DOCUMENT_ITEMS.filter((doc) => doc.hasValidity).map((doc) => {
+                            if (!isValidityDocumentKey(doc.key)) return null;
+                            const vKey = doc.key;
+                            const checked = student.documents[vKey];
+                            const info = getDocumentValidityInfo(student, vKey);
+                            const isExpired = info.state === 'expired';
+
+                            return (
+                              <div
+                                key={vKey}
+                                className={`rounded-md border p-3 text-xs transition-colors ${
+                                  isExpired
+                                    ? 'border-red-200 bg-red-50/40'
+                                    : checked
+                                      ? info.state === 'expiring'
+                                        ? 'border-amber-200 bg-amber-50/40'
+                                        : 'border-emerald-200 bg-emerald-50/40'
+                                      : 'border-slate-200 bg-white'
+                                }`}
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <label
+                                    className={`inline-flex items-center gap-2 font-semibold ${
+                                      readOnly ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
+                                    } ${
+                                      isExpired
+                                        ? 'text-red-900'
+                                        : checked
+                                          ? 'text-slate-900'
+                                          : 'text-slate-700'
+                                    }`}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      disabled={readOnly}
+                                      checked={checked}
+                                      onChange={() => onToggleDocument(student.id, vKey)}
+                                      className="h-3.5 w-3.5 rounded border-slate-300 accent-emerald-700 disabled:cursor-not-allowed"
+                                    />
+                                    <span>{doc.label}</span>
+                                  </label>
+
+                                  {info.state === 'no_date' ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => focusValidityDateInput(student.id, vKey)}
+                                      className="rounded border border-slate-300 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 hover:border-slate-400 hover:bg-slate-200/70"
+                                      title="Clique para informar a data de emissão"
+                                    >
+                                      Sem data
+                                    </button>
+                                  ) : (
+                                    <span
+                                      className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${getValidityBadgeClass(
+                                        info.state,
+                                      )}`}
+                                    >
+                                      {info.badgeLabel}
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2">
+                                  <div className="flex items-center gap-2">
+                                    <label
+                                      htmlFor={`doc-date-${student.id}-${vKey}`}
+                                      className="text-[11px] font-medium text-slate-600 whitespace-nowrap"
+                                    >
+                                      Emissão:
+                                    </label>
+                                    <input
+                                      id={`doc-date-${student.id}-${vKey}`}
+                                      ref={(el) => {
+                                        dateInputRefs.current[`${student.id}:${vKey}`] = el;
+                                      }}
+                                      type="date"
+                                      disabled={readOnly}
+                                      value={info.issuedAt}
+                                      onChange={(e) =>
+                                        onUpdateDocumentIssuedDate(
+                                          student.id,
+                                          vKey,
+                                          e.target.value,
+                                        )
+                                      }
+                                      className="rounded border border-slate-300 bg-white px-2 py-1 text-[11px] tabular-nums text-slate-800 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:opacity-60"
+                                    />
+                                    {!readOnly && info.issuedAt && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          onUpdateDocumentIssuedDate(student.id, vKey, '')
+                                        }
+                                        title="Limpar data de emissão"
+                                        className="rounded p-0.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
+                                      >
+                                        <X className="h-3 w-3" />
+                                      </button>
+                                    )}
+                                  </div>
+
+                                  <div className="text-[11px] tabular-nums text-slate-500">
+                                    {info.expiresAt ? (
+                                      <span>
+                                        {info.state === 'expired' ? 'Venceu em ' : 'Validade (+6m): '}
+                                        <strong
+                                          className={
+                                            info.state === 'expired'
+                                              ? 'text-red-700'
+                                              : info.state === 'expiring'
+                                                ? 'text-amber-800'
+                                                : 'text-slate-700'
+                                          }
+                                        >
+                                          {formatDateBR(info.expiresAt)}
+                                        </strong>
+                                      </span>
+                                    ) : checked ? (
+                                      <span>Informe a emissão para calcular +6 meses</span>
+                                    ) : (
+                                      <span>Validade automática de 6 meses</span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
                     )}
                   </div>

@@ -214,12 +214,15 @@ export function TabUniforms({
   };
 
   const handleCopyArrivalMessage = async (order: UniformOrder) => {
+    const groupLink =
+      settings.generalGroupLink?.trim() || settings.groupLinks[order.category] || '';
     const message = renderTemplate(settings.templates.uniformArrived, {
       ALUNO: order.studentName,
       RESPONSAVEL: order.guardianName,
       CATEGORIA: order.category,
       ITEM: formatUniformItemLabel(order),
       TAMANHO: order.size,
+      LINK_GRUPO: groupLink,
     });
     const ok = await copyToClipboard(message);
     if (ok) {

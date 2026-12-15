@@ -522,9 +522,10 @@ export function applyMergedNexoImport(
       guardianName: incoming.guardianName || current.guardianName,
       whatsapp: incoming.whatsapp || current.whatsapp,
       classesSchedule: incoming.classesSchedule || current.classesSchedule,
-      // Preserva integralmente checklist de matrícula e dossiê de documentos já marcados
+      // Preserva integralmente checklist de matrícula, dossiê de documentos e validades já marcados
       checklist: { ...current.checklist },
       documents: { ...current.documents },
+      documentValidity: { ...(current.documentValidity ?? {}) },
       updatedAt: now,
     };
   }
@@ -553,6 +554,7 @@ export function applyMergedNexoImport(
       classesSchedule: incoming.classesSchedule,
       checklist,
       documents,
+      documentValidity: {},
       championship: {
         uniformUpdated: false,
         registeredOnSite: false,

@@ -1,8 +1,11 @@
 import {
   Category,
   DOCUMENT_ITEMS,
+  DocumentKey,
   ExtendedCategory,
   Student,
+  VALIDITY_DOCUMENT_KEYS,
+  ValidityDocumentKey,
 } from '../types/academy';
 
 export function getReferenceYear(): number {
@@ -113,6 +116,45 @@ export function formatDateBR(isoDate: string): string {
   return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
+export function formatShortDayMonthBR(isoDate: string): string {
+  if (!isoDate) return '—';
+  const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return isoDate;
+  return `${match[3]}/${match[2]}`;
+}
+
+export function getTodayIso(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function addMonthsIso(isoDate: string, months: number = 6): string {
+  const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return '';
+  const year = Number(match[1]);
+  const monthIndex = Number(match[2]) - 1;
+  const day = Number(match[3]);
+
+  const totalMonths = year * 12 + monthIndex + months;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = totalMonths % 12;
+  const maxDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+  const clampedDay = Math.min(day, maxDay);
+
+  return `${String(targetYear).padStart(4, '0')}-${String(targetMonth + 1).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+}
+
+function diffIsoDays(fromIso: string, toIso: string): number | null {
+  const m1 = fromIso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const m2 = toIso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m1 || !m2) return null;
+  const utc1 = Date.UTC(Number(m1[1]), Number(m1[2]) - 1, Number(m1[3]));
+  const utc2 = Date.UTC(Number(m2[1]), Number(m2[2]) - 1, Number(m2[3]));
+  return Math.round((utc2 - utc1) / 86400000);
+}
+
 export function getBirthMonthAndDay(isoDate: string): { month: number; day: number } | null {
   if (!isoDate) return null;
   const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -176,10 +218,146 @@ export function getChecklistProgress(student: Student): {
   };
 }
 
-export function getMissingDocuments(student: Student): string[] {
-  return DOCUMENT_ITEMS.filter((doc) => !student.documents[doc.key]).map(
-    (doc) => doc.label,
-  );
+export type DocumentValidityState =
+  | 'not_delivered'
+  | 'no_date'
+  | 'valid'
+  | 'expiring'
+  | 'expired';
+
+export interface DocumentValidityInfo {
+  key: ValidityDocumentKey;
+  state: DocumentValidityState;
+  issuedAt: string;
+  expiresAt: string;
+  daysRemaining: number | null;
+  badgeLabel: string;
+}
+
+export function isValidityDocumentKey(key: DocumentKey): key is ValidityDocumentKey {
+  return key === 'atestadoMedico' || key === 'laudo';
+}
+
+export function getDocumentValidityInfo(
+  student: Student,
+  key: ValidityDocumentKey,
+  referenceDate: Date = new Date(),
+): DocumentValidityInfo {
+  const checked = Boolean(student.documents[key]);
+  const record = student.documentValidity?.[key];
+  const issuedAt = record?.issuedAt ?? '';
+  const expiresAt = issuedAt
+    ? record?.expiresAt || addMonthsIso(issuedAt, 6)
+    : '';
+
+  if (!checked) {
+    return {
+      key,
+      state: 'not_delivered',
+      issuedAt,
+      expiresAt,
+      daysRemaining: null,
+      badgeLabel: 'Pendente',
+    };
+  }
+
+  if (!issuedAt || !expiresAt) {
+    return {
+      key,
+      state: 'no_date',
+      issuedAt: '',
+      expiresAt: '',
+      daysRemaining: null,
+      badgeLabel: 'Sem data',
+    };
+  }
+
+  const todayIso = getTodayIso(referenceDate);
+  const daysRemaining = diffIsoDays(todayIso, expiresAt);
+
+  if (daysRemaining === null) {
+    return {
+      key,
+      state: 'no_date',
+      issuedAt: '',
+      expiresAt: '',
+      daysRemaining: null,
+      badgeLabel: 'Sem data',
+    };
+  }
+
+  const expiredLabel =
+    key === 'atestadoMedico' ? 'Atestado Vencido' : 'Laudo Vencido';
+
+  if (daysRemaining < 0) {
+    return {
+      key,
+      state: 'expired',
+      issuedAt,
+      expiresAt,
+      daysRemaining,
+      badgeLabel: expiredLabel,
+    };
+  }
+
+  if (daysRemaining <= 30) {
+    const label =
+      daysRemaining === 0
+        ? 'Vence hoje'
+        : daysRemaining === 1
+          ? 'Vence em 1 dia'
+          : `Vence em ${daysRemaining} dias`;
+    return {
+      key,
+      state: 'expiring',
+      issuedAt,
+      expiresAt,
+      daysRemaining,
+      badgeLabel: label,
+    };
+  }
+
+  return {
+    key,
+    state: 'valid',
+    issuedAt,
+    expiresAt,
+    daysRemaining,
+    badgeLabel: `Válido até ${formatShortDayMonthBR(expiresAt)}`,
+  };
+}
+
+export function hasExpiringOrExpiredExam(
+  student: Student,
+  referenceDate: Date = new Date(),
+): boolean {
+  return VALIDITY_DOCUMENT_KEYS.some((key) => {
+    const info = getDocumentValidityInfo(student, key, referenceDate);
+    return info.state === 'expired' || info.state === 'expiring';
+  });
+}
+
+export function getMissingDocuments(
+  student: Student,
+  referenceDate: Date = new Date(),
+): string[] {
+  const missing: string[] = [];
+
+  for (const doc of DOCUMENT_ITEMS) {
+    if (!student.documents[doc.key]) {
+      missing.push(doc.label);
+      continue;
+    }
+
+    if (isValidityDocumentKey(doc.key)) {
+      const info = getDocumentValidityInfo(student, doc.key, referenceDate);
+      if (info.state === 'expired') {
+        missing.push(`${doc.label} (vencido em ${formatDateBR(info.expiresAt)})`);
+      }
+    }
+  }
+
+  return missing;
 }
 
 export interface ChampionshipEligibilityResult {
@@ -198,7 +376,9 @@ export function evaluateChampionshipEligibility(
   const jerseyOk = student.jerseyNumber !== null && student.jerseyNumber > 0;
   const hasRg = Boolean(student.documents.rgAluno);
   const hasEletro = Boolean(student.documents.eletrocardiograma);
-  const hasAtestado = Boolean(student.documents.atestadoMedico);
+  const atestadoInfo = getDocumentValidityInfo(student, 'atestadoMedico');
+  const hasAtestado =
+    Boolean(student.documents.atestadoMedico) && atestadoInfo.state !== 'expired';
   const docsOk = hasRg && hasEletro && hasAtestado;
   const siteOk = Boolean(student.championship.registeredOnSite);
 
@@ -207,7 +387,13 @@ export function evaluateChampionshipEligibility(
   if (!jerseyOk) blockers.push('Nº da camisa');
   if (!hasRg) blockers.push('RG do Aluno');
   if (!hasEletro) blockers.push('Eletrocardiograma');
-  if (!hasAtestado) blockers.push('Atestado Médico');
+  if (!hasAtestado) {
+    blockers.push(
+      atestadoInfo.state === 'expired'
+        ? 'Atestado Médico (vencido)'
+        : 'Atestado Médico',
+    );
+  }
   if (!siteOk) blockers.push('Inscrição no site');
 
   return {
