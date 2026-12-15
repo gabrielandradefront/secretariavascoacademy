@@ -1,9 +1,16 @@
-import { CheckCircle2, AlertCircle, X } from 'lucide-react';
+import { CheckCircle2, AlertCircle, X, MessageCircle } from 'lucide-react';
+
+export interface ToastAction {
+  label: string;
+  href?: string;
+  onClick?: () => void;
+}
 
 export interface ToastMessage {
   id: string;
   type: 'success' | 'error' | 'info';
   text: string;
+  action?: ToastAction;
 }
 
 interface ToastProps {
@@ -23,7 +30,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
       className="fixed top-4 right-4 z-50 max-w-md animate-in fade-in slide-in-from-top-2 duration-150"
     >
       <div
-        className={`flex items-start gap-3 rounded-lg border px-4 py-3 text-sm shadow-sm ${
+        className={`flex items-start gap-3 rounded-lg border px-4 py-3 text-sm shadow-md ${
           isError
             ? 'border-red-200 bg-red-50 text-red-900'
             : 'border-slate-200 bg-[#111827] text-white'
@@ -34,7 +41,37 @@ export function Toast({ toast, onDismiss }: ToastProps) {
         ) : (
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
         )}
-        <p className="flex-1 leading-snug">{toast.text}</p>
+        <div className="flex-1 space-y-2">
+          <p className="leading-snug">{toast.text}</p>
+          {toast.action && (
+            <div>
+              {toast.action.href ? (
+                <a
+                  href={toast.action.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={onDismiss}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-emerald-500"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  <span>{toast.action.label}</span>
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toast.action?.onClick?.();
+                    onDismiss();
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-emerald-500"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  <span>{toast.action.label}</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
         <button
           type="button"
           onClick={onDismiss}

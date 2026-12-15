@@ -28,6 +28,7 @@ export interface ParsedNexoStaffRow {
   name: string;
   birthDate: string; // YYYY-MM-DD
   roleLabel: string;
+  whatsapp: string;
 }
 
 export interface NexoImportPreview {
@@ -460,10 +461,12 @@ export async function parseNexoControlFile(
         continue;
       }
 
+      const staffWhatsapp = whatsappIdx !== -1 ? String(row[whatsappIdx] ?? '').trim() : '';
       activeStaffRows.push({
         name,
         birthDate,
         roleLabel: STAFF_BIRTHDAY_GROUP,
+        whatsapp: staffWhatsapp,
       });
       continue;
     }
@@ -587,9 +590,12 @@ export function applyMergedNexoImport(
     if (idx === -1) continue;
     const current = updatedList[idx];
     const resolvedBirthDate = incoming.birthDate || current.birthDate;
-    const resolvedCategory = resolvedBirthDate
-      ? calculateCategory(resolvedBirthDate)
-      : incoming.categoryHint ?? current.category;
+    const resolvedCategory =
+      current.category === 'Turma Mista'
+        ? 'Turma Mista'
+        : resolvedBirthDate
+          ? calculateCategory(resolvedBirthDate)
+          : incoming.categoryHint ?? current.category;
 
     updatedList[idx] = {
       ...current,
@@ -665,6 +671,7 @@ export function applyMergedNexoStaffImport(
       name: incoming.name,
       birthDate: incoming.birthDate || current.birthDate,
       roleLabel: incoming.roleLabel || STAFF_BIRTHDAY_GROUP,
+      whatsapp: incoming.whatsapp || current.whatsapp || '',
       nexoStatus: 'Ativo',
       updatedAt: now,
     };
@@ -676,6 +683,7 @@ export function applyMergedNexoStaffImport(
       name: incoming.name,
       birthDate: incoming.birthDate,
       roleLabel: incoming.roleLabel || STAFF_BIRTHDAY_GROUP,
+      whatsapp: incoming.whatsapp,
       nexoStatus: 'Ativo',
       createdAt: now,
       updatedAt: now,

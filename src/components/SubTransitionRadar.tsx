@@ -1,18 +1,22 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowRightLeft,
+  ArrowUpRight,
   ChevronDown,
   ChevronUp,
   Copy,
   Search,
+  Users,
 } from 'lucide-react';
-import { Student } from '../types/academy';
+import { Student, StudentCategory } from '../types/academy';
 import { getReferenceYear, getSubTransitions } from '../utils/category';
 import { buildTransitionCopyText, copyToClipboard } from '../utils/templates';
 
 interface SubTransitionRadarProps {
   students: Student[];
+  readOnly?: boolean;
   sectionTitlePrefix?: string;
+  onMoveStudentCategory?: (studentId: string, newCategory: StudentCategory) => void;
   onNotify: (type: 'success' | 'error' | 'info', text: string) => void;
 }
 
@@ -26,7 +30,9 @@ function normalizeSearch(value: string): string {
 
 export function SubTransitionRadar({
   students,
+  readOnly = false,
   sectionTitlePrefix = '',
+  onMoveStudentCategory,
   onNotify,
 }: SubTransitionRadarProps) {
   const refYear = getReferenceYear();
@@ -62,6 +68,8 @@ export function SubTransitionRadar({
       onNotify('success', `Radar de transição de Sub (${refYear + 1}) copiado.`);
     }
   };
+
+  const canAct = !readOnly && Boolean(onMoveStudentCategory);
 
   return (
     <section className="rounded-lg border border-[#e2e8f0] bg-white">
@@ -144,7 +152,7 @@ export function SubTransitionRadar({
               </p>
             ) : filteredTransitions.length === 0 ? (
               <p className="text-sm text-slate-500">
-                Nenhum atleta encontrado para "{searchQuery}".
+                Nenhum atleta encontrado para &quot;{searchQuery}&quot;.
               </p>
             ) : (
               <div className="overflow-x-auto">
@@ -153,23 +161,56 @@ export function SubTransitionRadar({
                     <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
                       <th className="py-2 pr-3">Aluno</th>
                       <th className="px-3 py-2">Ano Nasc.</th>
-                      <th className="py-2 pl-3 text-right">Transição</th>
+                      <th className="px-3 py-2">Transição</th>
+                      {canAct && <th className="py-2 pl-3 text-right">Ação Rápida</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredTransitions.map((t) => (
-                      <tr key={t.student.id}>
+                      <tr key={t.student.id} className="hover:bg-slate-50/60">
                         <td className="py-2.5 pr-3 font-medium text-slate-900">
                           {t.student.name}
                         </td>
                         <td className="px-3 py-2.5 text-xs tabular-nums text-slate-500">
                           {t.birthYear}
                         </td>
-                        <td className="py-2.5 pl-3 text-right text-xs font-semibold whitespace-nowrap">
+                        <td className="px-3 py-2.5 text-xs font-semibold whitespace-nowrap">
                           <span className="text-slate-600">{t.currentCategory}</span>
                           <span className="mx-1.5 text-slate-400">→</span>
                           <span className="text-[#b91c1c]">{t.nextCategory}</span>
                         </td>
+                        {canAct && (
+                          <td className="py-2.5 pl-3 text-right whitespace-nowrap">
+                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                              {t.nextCategory !== 'Acima Sub 17' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onMoveStudentCategory?.(
+                                      t.student.id,
+                                      t.nextCategory as StudentCategory,
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#b91c1c]/30 bg-red-50 px-2.5 py-1 text-xs font-medium text-[#b91c1c] transition-colors hover:border-[#b91c1c] hover:bg-[#b91c1c] hover:text-white"
+                                >
+                                  <ArrowUpRight className="h-3.5 w-3.5" />
+                                  <span>Mover p/ {t.nextCategory}</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onMoveStudentCategory?.(t.student.id, 'Turma Mista')
+                                }
+                                title="Mover atleta para Turma Mista (horário flexível)"
+                                className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-100"
+                              >
+                                <Users className="h-3.5 w-3.5 text-slate-500" />
+                                <span>Turma Mista</span>
+                              </button>
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>

@@ -19,6 +19,13 @@ export const CATEGORIES: Category[] = [
 
 export type ExtendedCategory = Category | 'Acima Sub 17';
 
+export type StudentCategory = Category | 'Turma Mista';
+
+export const STUDENT_CATEGORIES: StudentCategory[] = [
+  ...CATEGORIES,
+  'Turma Mista',
+];
+
 export type TrialStatus = 'Agendada' | 'Compareceu' | 'Faltou' | 'Matriculado';
 
 export const TRIAL_STATUSES: TrialStatus[] = [
@@ -97,6 +104,26 @@ export const JERSEY_ORIGINS: JerseyOrigin[] = ['Kit Jogo', 'Gráfica', 'Goleiro'
 export interface ChampionshipStatus {
   uniformUpdated: boolean;
   registeredOnSite: boolean;
+  jerseySize?: UniformSize | '';
+  registeredCategory?: StudentCategory;
+  notes?: string;
+}
+
+export interface ChampionshipAthleteUpdate {
+  jerseyNumber: number | null;
+  jerseyOrigin: JerseyOrigin | null;
+  jerseySize: UniformSize | '';
+  registeredCategory: StudentCategory;
+  notes: string;
+  uniformUpdated: boolean;
+  registeredOnSite: boolean;
+  documents: {
+    rgAluno: boolean;
+    eletrocardiograma: boolean;
+    atestadoMedico: boolean;
+    laudo: boolean;
+  };
+  documentIssuedDates: Partial<Record<ValidityDocumentKey, string>>;
 }
 
 export interface TrialClass {
@@ -118,7 +145,7 @@ export interface Student {
   id: string;
   name: string;
   birthDate: string; // YYYY-MM-DD
-  category: Category;
+  category: StudentCategory;
   guardianName: string;
   whatsapp: string;
   nexoStatus: NexoStudentStatus;
@@ -187,7 +214,7 @@ export interface UniformOrder {
   id: string;
   studentId?: string;
   studentName: string;
-  category: Category;
+  category: StudentCategory;
   guardianName: string;
   whatsapp: string;
   paymentStatus: PaymentStatus;
@@ -215,6 +242,7 @@ export interface StaffMember {
   name: string;
   birthDate: string; // YYYY-MM-DD
   roleLabel: string;
+  whatsapp?: string;
   nexoStatus: NexoStudentStatus;
   createdAt: string;
   updatedAt: string;
@@ -276,9 +304,23 @@ export type ActiveTab = 'trials' | 'uniforms' | 'jerseys' | 'nexo';
 export interface UniformPrefill {
   studentId: string;
   studentName: string;
-  category: Category;
+  category: StudentCategory;
   guardianName: string;
   whatsapp: string;
+}
+
+export function getStudentGroupLink(
+  settings: AcademySettings,
+  category: StudentCategory,
+): string {
+  if (category === 'Turma Mista') {
+    return settings.generalGroupLink?.trim() || '';
+  }
+  return (
+    settings.groupLinks[category]?.trim() ||
+    settings.generalGroupLink?.trim() ||
+    ''
+  );
 }
 
 export const DEFAULT_GENERAL_GROUP_LINK = '';

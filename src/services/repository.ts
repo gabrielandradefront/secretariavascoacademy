@@ -98,6 +98,20 @@ function normalizeStudent(student: Student): Student {
     ...student,
     documents,
     documentValidity,
+    championship: {
+      uniformUpdated: Boolean(student.championship?.uniformUpdated),
+      registeredOnSite: Boolean(student.championship?.registeredOnSite),
+      ...(student.championship?.jerseySize
+        ? { jerseySize: student.championship.jerseySize }
+        : {}),
+      ...(student.championship?.registeredCategory
+        ? { registeredCategory: student.championship.registeredCategory }
+        : {}),
+      ...(typeof student.championship?.notes === 'string' &&
+      student.championship.notes.trim()
+        ? { notes: student.championship.notes.trim() }
+        : {}),
+    },
   };
 }
 
@@ -110,6 +124,7 @@ function normalizeStaffMember(staff: StaffMember): StaffMember {
       typeof staff.roleLabel === 'string' && staff.roleLabel.trim()
         ? staff.roleLabel.trim()
         : STAFF_BIRTHDAY_GROUP,
+    whatsapp: typeof staff.whatsapp === 'string' ? staff.whatsapp.trim() : '',
     nexoStatus:
       staff.nexoStatus === 'Inativo' || staff.nexoStatus === 'Trancado'
         ? staff.nexoStatus

@@ -5,6 +5,7 @@ import {
   BirthdayArtConfig,
   COMMON_TEMPLATE_VARIABLES,
   Category,
+  ChampionshipAthleteUpdate,
   CustomMessageTemplate,
   DEFAULT_TEMPLATES,
   DOCUMENT_ITEMS,
@@ -14,6 +15,7 @@ import {
   JerseyOrigin,
   NexoNewStudentDocMode,
   Student,
+  StudentCategory,
   TrialClass,
   TrialStatus,
   UniformOrder,
@@ -52,7 +54,12 @@ import {
   applyMergedNexoImport,
   applyMergedNexoStaffImport,
 } from './utils/nexoImport';
-import { getBirthdaysForMonth } from './utils/templates';
+import {
+  buildCategoryTransitionMessage,
+  buildWhatsAppUrl,
+  copyToClipboard,
+  getBirthdaysForMonth,
+} from './utils/templates';
 import { Header } from './components/Header';
 import { TabTrialsEnrollments } from './components/TabTrialsEnrollments';
 import { TabUniforms } from './components/TabUniforms';
@@ -60,7 +67,7 @@ import { TabJerseysChampionship } from './components/TabJerseysChampionship';
 import { TabNexoSettings } from './components/TabNexoSettings';
 import { DeskNotesDrawer } from './components/DeskNotesDrawer';
 import { ExecutiveKpis } from './components/ExecutiveKpis';
-import { Toast, ToastMessage } from './components/Toast';
+import { Toast, ToastAction, ToastMessage } from './components/Toast';
 
 export default function App() {
   const [data, setData] = useState<AcademyData>(() => academyRepository.load());
@@ -86,15 +93,21 @@ export default function App() {
   const latestDataRef = useRef<AcademyData>(data);
   const lastSelfWriteUpdatedAtRef = useRef<string | null>(null);
 
-  const notify = useCallback((type: 'success' | 'error' | 'info', text: string) => {
-    if (toastTimerRef.current) {
-      window.clearTimeout(toastTimerRef.current);
-    }
-    setToast({ id: generateId('toast'), type, text });
-    toastTimerRef.current = window.setTimeout(() => {
-      setToast(null);
-    }, 3600);
-  }, []);
+  const notify = useCallback(
+    (type: 'success' | 'error' | 'info', text: string, action?: ToastAction) => {
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      setToast({ id: generateId('toast'), type, text, action });
+      toastTimerRef.current = window.setTimeout(
+        () => {
+          setToast(null);
+        },
+        action ? 8000 : 3600,
+      );
+    },
+    [],
+  );
 
   // 1. Bootstrap inicial da nuvem + inscrição Realtime (postgres_changes UPDATE)
   useEffect(() => {
@@ -494,7 +507,7 @@ export default function App() {
   const handleAddDirectStudent = (input: {
     name: string;
     birthDate: string;
-    category: Category;
+    category: StudentCategory;
     guardianName: string;
     whatsapp: string;
     classesSchedule: string;
@@ -531,6 +544,49 @@ export default function App() {
     }
 
     return newStudent;
+  };
+
+  const handleMoveStudentCategory = (
+    studentId: string,
+    newCategory: StudentCategory,
+    options?: { showWhatsAppPrompt?: boolean },
+  ) => {
+    if (guardReadOnly()) return;
+    const targetStudent = data.students.find((s) => s.id === studentId);
+    if (!targetStudent || targetStudent.category === newCategory) return;
+
+    const now = new Date().toISOString();
+    setData((prev) => ({
+      ...prev,
+      students: prev.students.map((s) =>
+        s.id === studentId
+          ? { ...s, category: newCategory, updatedAt: now }
+          : s,
+      ),
+    }));
+
+    const showWhatsAppPrompt = options?.showWhatsAppPrompt ?? true;
+    if (showWhatsAppPrompt) {
+      const msg = buildCategoryTransitionMessage(targetStudent, newCategory);
+      const waUrl = buildWhatsAppUrl(targetStudent.whatsapp, msg);
+      notify('success', `${targetStudent.name} movido para ${newCategory}.`, {
+        label: 'Avisar Responsável no WhatsApp',
+        href: waUrl ?? undefined,
+        onClick: waUrl
+          ? undefined
+          : async () => {
+              const ok = await copyToClipboard(msg);
+              if (ok) {
+                notify(
+                  'info',
+                  `Sem telefone cadastrado — aviso de ${targetStudent.name} copiado para colar no WhatsApp.`,
+                );
+              }
+            },
+      });
+    } else {
+      notify('success', `${targetStudent.name} atualizado para ${newCategory}.`);
+    }
   };
 
   const handleToggleChecklist = (
@@ -876,6 +932,97 @@ export default function App() {
     }));
   };
 
+  const handleUpdateChampionshipAthlete = (
+    studentId: string,
+    update: ChampionshipAthleteUpdate,
+  ) => {
+    if (guardReadOnly()) return;
+    const target = data.students.find((s) => s.id === studentId);
+    if (!target) return;
+
+    const normalizeName = (val: string) =>
+      val
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+    const targetNormName = normalizeName(target.name);
+    const now = new Date().toISOString();
+    const todayIso = getTodayIso();
+
+    setData((prev) => ({
+      ...prev,
+      students: prev.students.map((s) => {
+        const isPrimary = s.id === studentId;
+        const isSameLinkedName = normalizeName(s.name) === targetNormName;
+        if (!isPrimary && !isSameLinkedName) return s;
+
+        const nextDocuments = {
+          ...s.documents,
+          rgAluno: update.documents.rgAluno,
+          eletrocardiograma: update.documents.eletrocardiograma,
+          atestadoMedico: update.documents.atestadoMedico,
+          laudo: update.documents.laudo,
+        };
+
+        const nextValidity: DocumentValidityMap = {
+          ...(s.documentValidity ?? {}),
+        };
+
+        for (const key of VALIDITY_DOCUMENT_KEYS) {
+          const rawDate = (update.documentIssuedDates[key] ?? '').trim();
+          const isDocChecked = update.documents[key];
+          if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+            nextValidity[key] = {
+              issuedAt: rawDate,
+              expiresAt: addMonthsIso(rawDate, 6),
+            };
+          } else if (isDocChecked && !s.documents[key] && !nextValidity[key]?.issuedAt) {
+            nextValidity[key] = {
+              issuedAt: todayIso,
+              expiresAt: addMonthsIso(todayIso, 6),
+            };
+          } else if (!rawDate && s.documentValidity?.[key]) {
+            delete nextValidity[key];
+          }
+        }
+
+        if (!isPrimary) {
+          // Sincroniza documentos/exames para eventuais vínculos pelo mesmo nome na Aba 1
+          return {
+            ...s,
+            documents: nextDocuments,
+            documentValidity: nextValidity,
+            updatedAt: now,
+          };
+        }
+
+        const trimmedNotes = update.notes.trim();
+        return {
+          ...s,
+          jerseyNumber: update.jerseyNumber,
+          jerseyOrigin: update.jerseyNumber ? update.jerseyOrigin : null,
+          documents: nextDocuments,
+          documentValidity: nextValidity,
+          championship: {
+            ...s.championship,
+            uniformUpdated: update.uniformUpdated,
+            registeredOnSite: update.registeredOnSite,
+            ...(update.jerseySize ? { jerseySize: update.jerseySize } : { jerseySize: '' }),
+            registeredCategory: update.registeredCategory,
+            notes: trimmedNotes,
+          },
+          updatedAt: now,
+        };
+      }),
+    }));
+
+    notify(
+      'success',
+      `Dados do campeonato e exames de ${target.name} atualizados (sincronizado com a Aba 1).`,
+    );
+  };
+
   // --- Handlers Aba 4: NexoControl & Configurações ---
   const handleConfirmNexoImport = (
     preview: NexoImportPreview,
@@ -1133,6 +1280,9 @@ export default function App() {
             onUpdateDocumentIssuedDate={handleUpdateDocumentIssuedDate}
             onMarkStudentDocsOk={handleMarkStudentDocsOk}
             onMarkAllDocsOk={handleMarkAllDocsOk}
+            onUpdateStudentCategory={(studentId, category) =>
+              handleMoveStudentCategory(studentId, category, { showWhatsAppPrompt: true })
+            }
             onDeleteStudent={handleDeleteStudent}
             onOpenUniformForStudent={handleOpenUniformForStudent}
             onNotify={notify}
@@ -1159,9 +1309,14 @@ export default function App() {
         {activeTab === 'jerseys' && (
           <TabJerseysChampionship
             students={data.students}
+            uniformOrders={data.uniformOrders}
             readOnly={readOnly}
             onAssignJersey={handleAssignJersey}
             onToggleChampionshipField={handleToggleChampionshipField}
+            onUpdateChampionshipAthlete={handleUpdateChampionshipAthlete}
+            onMoveStudentCategory={(studentId, newCategory) =>
+              handleMoveStudentCategory(studentId, newCategory, { showWhatsAppPrompt: true })
+            }
             onNotify={notify}
           />
         )}

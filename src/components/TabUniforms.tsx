@@ -11,12 +11,12 @@ import {
 } from 'lucide-react';
 import {
   AcademySettings,
-  CATEGORIES,
-  Category,
   LOOSE_PIECES,
   LoosePieceType,
   PaymentStatus,
+  STUDENT_CATEGORIES,
   Student,
+  StudentCategory,
   UNIFORM_MODALITIES,
   UNIFORM_ORDER_STATUSES,
   UNIFORM_SIZES,
@@ -25,6 +25,7 @@ import {
   UniformOrderStatus,
   UniformPrefill,
   UniformSize,
+  getStudentGroupLink,
 } from '../types/academy';
 import {
   buildThursdaySupplierText,
@@ -67,7 +68,7 @@ export function TabUniforms({
 }: TabUniformsProps) {
   const [selectedStudentId, setSelectedStudentId] = useState<string>('');
   const [studentName, setStudentName] = useState('');
-  const [category, setCategory] = useState<Category>('Sub 11');
+  const [category, setCategory] = useState<StudentCategory>('Sub 11');
   const [guardianName, setGuardianName] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('Pago');
@@ -214,8 +215,7 @@ export function TabUniforms({
   };
 
   const handleCopyArrivalMessage = async (order: UniformOrder) => {
-    const groupLink =
-      settings.generalGroupLink?.trim() || settings.groupLinks[order.category] || '';
+    const groupLink = getStudentGroupLink(settings, order.category);
     const message = renderTemplate(settings.templates.uniformArrived, {
       ALUNO: order.studentName,
       RESPONSAVEL: order.guardianName,
@@ -603,10 +603,10 @@ export function TabUniforms({
               </label>
               <select
                 value={category}
-                onChange={(e) => setCategory(e.target.value as Category)}
+                onChange={(e) => setCategory(e.target.value as StudentCategory)}
                 className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
               >
-                {CATEGORIES.map((cat) => (
+                {STUDENT_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
                   </option>

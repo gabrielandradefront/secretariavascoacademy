@@ -13,6 +13,7 @@ import {
   Pencil,
   Trash2,
   Check,
+  MessageCircle,
 } from 'lucide-react';
 import {
   AcademySettings,
@@ -29,6 +30,7 @@ import {
 } from '../types/academy';
 import {
   MONTH_NAMES_PT,
+  getDaysUntilBirthday,
   getReferenceYear,
   isLastFiveDaysOfMonth,
 } from '../utils/category';
@@ -39,6 +41,8 @@ import {
 } from '../utils/nexoImport';
 import {
   buildBirthdayCopyText,
+  buildBirthdayWishMessage,
+  buildWhatsAppUrl,
   copyToClipboard,
   getBirthdaysForMonth,
 } from '../utils/templates';
@@ -165,6 +169,26 @@ export function TabNexoSettings({
     return rawBirthdays.filter((entry) => !hiddenSet.has(entry.id));
   }, [rawBirthdays, hiddenIdsForMonth]);
   const hiddenCountInMonth = rawBirthdays.length - birthdays.length;
+
+  // Ordenação visual no balcão: "Hoje! 🎂" -> "Esta Semana" (próximos 7 dias) -> demais dias
+  const displayBirthdays = useMemo(() => {
+    return birthdays
+      .map((entry) => {
+        const daysUntil = getDaysUntilBirthday(selectedMonth, entry.day);
+        const bucket =
+          daysUntil === 0 ? 0 : daysUntil >= 1 && daysUntil <= 7 ? 1 : 2;
+        return { entry, daysUntil, bucket };
+      })
+      .sort((a, b) => {
+        if (a.bucket !== b.bucket) return a.bucket - b.bucket;
+        if (a.bucket === 1 && a.daysUntil !== b.daysUntil) {
+          return a.daysUntil - b.daysUntil;
+        }
+        return (
+          a.entry.day - b.entry.day || a.entry.name.localeCompare(b.entry.name)
+        );
+      });
+  }, [birthdays, selectedMonth]);
 
   const birthdayText = useMemo(
     () => buildBirthdayCopyText(birthdays, selectedMonth),
@@ -506,7 +530,7 @@ export function TabNexoSettings({
                         <td className="px-4 py-2 font-medium text-slate-900">{incoming.name}</td>
                         <td className="px-4 py-2 tabular-nums text-slate-600">{incoming.birthDate || '—'}</td>
                         <td className="px-4 py-2 text-slate-600">Ativo (Equipe)</td>
-                        <td className="px-4 py-2 text-slate-400">—</td>
+                        <td className="px-4 py-2 tabular-nums text-slate-600">{incoming.whatsapp || '—'}</td>
                         <td className="px-4 py-2 text-amber-800">{incoming.roleLabel}</td>
                       </tr>
                     ))}
@@ -516,7 +540,7 @@ export function TabNexoSettings({
                         <td className="px-4 py-2 font-medium text-slate-900">{incoming.name}</td>
                         <td className="px-4 py-2 tabular-nums text-slate-600">{incoming.birthDate || '—'}</td>
                         <td className="px-4 py-2 text-slate-600">Ativo (Equipe)</td>
-                        <td className="px-4 py-2 text-slate-400">—</td>
+                        <td className="px-4 py-2 tabular-nums text-slate-600">{incoming.whatsapp || '—'}</td>
                         <td className="px-4 py-2 text-amber-800">{incoming.roleLabel}</td>
                       </tr>
                     ))}
@@ -594,49 +618,106 @@ export function TabNexoSettings({
                 )}
               </p>
             ) : (
-              <ul className="max-h-64 overflow-y-auto divide-y divide-slate-100 rounded-md border border-slate-200">
-                {birthdays.map((entry) => (
-                  <li
-                    key={entry.id}
-                    className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <span className="font-semibold text-slate-900 tabular-nums">
-                        {String(entry.day).padStart(2, '0')}/
-                        {String(selectedMonth + 1).padStart(2, '0')}
-                      </span>
-                      <span className="mx-2 text-slate-300">·</span>
-                      <span className="font-medium text-slate-800">
-                        {entry.name}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {entry.isStaff ? (
-                        <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 whitespace-nowrap">
-                          {entry.categoryLabel}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
-                          {entry.categoryLabel}
-                          {entry.turningAge !== null ? ` · ${entry.turningAge} anos` : ''}
-                        </span>
-                      )}
-                      {!readOnly && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleHideBirthdayStudent(entry.id, entry.name)
-                          }
-                          title="Remover pontualmente da lista e da arte deste mês"
-                          aria-label={`Remover ${entry.name} da lista de aniversariantes`}
-                          className="rounded p-1 text-slate-400 transition-colors hover:bg-red-50 hover:text-[#b91c1c]"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
+              <ul className="max-h-72 overflow-y-auto divide-y divide-slate-100 rounded-md border border-slate-200">
+                {displayBirthdays.map(({ entry, bucket }) => {
+                  const isToday = bucket === 0;
+                  const isThisWeek = bucket === 1;
+                  const wishMsg = buildBirthdayWishMessage(entry);
+                  const waUrl = buildWhatsAppUrl(entry.whatsapp, wishMsg);
+
+                  return (
+                    <li
+                      key={entry.id}
+                      className={`flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm transition-colors ${
+                        isToday
+                          ? 'bg-emerald-50/80'
+                          : isThisWeek
+                            ? 'bg-amber-50/45'
+                            : ''
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-slate-900 tabular-nums">
+                            {String(entry.day).padStart(2, '0')}/
+                            {String(selectedMonth + 1).padStart(2, '0')}
+                          </span>
+                          <span className="text-slate-300">·</span>
+                          <span className="font-medium text-slate-800 truncate">
+                            {entry.name}
+                          </span>
+                          {isToday && (
+                            <span className="inline-flex items-center rounded-full border border-emerald-300 bg-gradient-to-r from-emerald-100 to-amber-100 px-2 py-0.5 text-[11px] font-bold text-emerald-900 whitespace-nowrap">
+                              Hoje! 🎂
+                            </span>
+                          )}
+                          {isThisWeek && (
+                            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-100/80 px-2 py-0.5 text-[11px] font-semibold text-amber-900 whitespace-nowrap">
+                              Esta Semana
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {entry.isStaff ? (
+                          <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 whitespace-nowrap">
+                            {entry.categoryLabel}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
+                            {entry.categoryLabel}
+                            {entry.turningAge !== null ? ` · ${entry.turningAge} anos` : ''}
+                          </span>
+                        )}
+
+                        {waUrl ? (
+                          <a
+                            href={waUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Enviar parabéns no WhatsApp"
+                            aria-label={`Enviar parabéns no WhatsApp para ${entry.name}`}
+                            className="inline-flex items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 p-1.5 text-emerald-700 transition-colors hover:bg-emerald-600 hover:text-white"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const ok = await copyToClipboard(wishMsg);
+                              if (ok) {
+                                onNotify(
+                                  'info',
+                                  `Sem telefone cadastrado — parabéns de ${entry.name} copiado para colar no WhatsApp.`,
+                                );
+                              }
+                            }}
+                            title="Sem telefone cadastrado — copiar mensagem de parabéns para WhatsApp"
+                            aria-label={`Copiar mensagem de parabéns para ${entry.name}`}
+                            className="inline-flex items-center justify-center rounded-md border border-slate-200 bg-white p-1.5 text-slate-400 transition-colors hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleHideBirthdayStudent(entry.id, entry.name)
+                            }
+                            title="Remover pontualmente da lista e da arte deste mês"
+                            aria-label={`Remover ${entry.name} da lista de aniversariantes`}
+                            className="rounded p-1 text-slate-400 transition-colors hover:bg-red-50 hover:text-[#b91c1c]"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
 

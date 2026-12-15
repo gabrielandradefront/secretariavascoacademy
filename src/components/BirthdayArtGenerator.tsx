@@ -31,7 +31,7 @@ interface GroupedBirthdays {
 }
 
 function groupBirthdaysByCategory(birthdays: BirthdayEntry[]): GroupedBirthdays {
-  const knownGroups: string[] = [...CATEGORIES, STAFF_BIRTHDAY_GROUP];
+  const knownGroups: string[] = [...CATEGORIES, 'Turma Mista', STAFF_BIRTHDAY_GROUP];
   const allHaveGroup = birthdays.every(
     (b) => b.categoryLabel && knownGroups.includes(b.categoryLabel),
   );

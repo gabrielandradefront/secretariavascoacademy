@@ -2,6 +2,7 @@ import {
   STAFF_BIRTHDAY_GROUP,
   StaffMember,
   Student,
+  StudentCategory,
   UniformOrder,
 } from '../types/academy';
 import {
@@ -164,6 +165,7 @@ export interface BirthdayEntry {
   name: string;
   categoryLabel: string;
   isStaff: boolean;
+  whatsapp: string;
   day: number;
   turningAge: number | null;
 }
@@ -187,6 +189,7 @@ export function getBirthdaysForMonth(
       name: student.name,
       categoryLabel: student.category,
       isStaff: false,
+      whatsapp: student.whatsapp ?? '',
       day: md.day,
       turningAge: birthYear ? refYear - birthYear : null,
     });
@@ -202,12 +205,40 @@ export function getBirthdaysForMonth(
       name: staff.name,
       categoryLabel: staff.roleLabel || STAFF_BIRTHDAY_GROUP,
       isStaff: true,
+      whatsapp: staff.whatsapp ?? '',
       day: md.day,
       turningAge: null,
     });
   }
 
   return entries.sort((a, b) => a.day - b.day || a.name.localeCompare(b.name));
+}
+
+export function buildWhatsAppUrl(phone: string, message: string): string | null {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 8) return null;
+  const fullNumber =
+    digits.startsWith('55') && digits.length >= 12 ? digits : `55${digits}`;
+  return `https://wa.me/${fullNumber}?text=${encodeURIComponent(message)}`;
+}
+
+export function buildBirthdayWishMessage(entry: BirthdayEntry): string {
+  if (entry.isStaff) {
+    const cleanName = entry.name.replace(/^prof\.?\s+/i, '').trim() || entry.name;
+    return `Olá, Prof. ${cleanName}! A equipe da Vasco Academy Bangu passa aqui para desejar um feliz aniversário! Muita saúde, alegria e conquistas dentro e fora de campo! 💢⚽🎂`;
+  }
+  return `Olá! A equipe da Vasco Academy Bangu passa aqui para desejar um feliz aniversário ao atleta ${entry.name}! Muita saúde, alegria e conquistas dentro e fora de campo! 💢⚽🎂`;
+}
+
+export function buildCategoryTransitionMessage(
+  student: Student,
+  newCategory: StudentCategory,
+): string {
+  const guardian = student.guardianName ? `, ${student.guardianName}` : '';
+  if (newCategory === 'Turma Mista') {
+    return `Olá${guardian}! Informamos que o cadastro do(a) atleta ${student.name} foi atualizado para a Turma Mista na Vasco Academy Bangu, mantendo a rotina de treinos adaptada à sua disponibilidade. Qualquer dúvida, estamos à disposição! 💢⚽`;
+  }
+  return `Olá${guardian}! Informamos que o cadastro do(a) atleta ${student.name} foi atualizado para a categoria ${newCategory} na Vasco Academy Bangu. Qualquer dúvida sobre os novos horários de treino, estamos à disposição! 💢⚽`;
 }
 
 export function buildBirthdayCopyText(

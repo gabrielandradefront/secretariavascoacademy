@@ -4,6 +4,7 @@ import {
   DocumentKey,
   ExtendedCategory,
   Student,
+  StudentCategory,
   VALIDITY_DOCUMENT_KEYS,
   ValidityDocumentKey,
 } from '../types/academy';
@@ -59,9 +60,12 @@ export function calculateCategory(
 }
 
 export function getCategoryYearRangeLabel(
-  category: Category,
+  category: StudentCategory,
   refYear: number = getReferenceYear(),
 ): string {
+  if (category === 'Turma Mista') {
+    return 'Todas as idades (horário flexível)';
+  }
   const offsets: Record<Category, [number, number]> = {
     'Sub 05': [5, 4],
     'Sub 07': [7, 6],
@@ -90,11 +94,16 @@ export function getSubTransitions(
 
   for (const student of students) {
     if (student.nexoStatus !== 'Ativo') continue;
+    // Alunos já alocados na Turma Mista não disparam alerta de transição pendente
+    if (student.category === 'Turma Mista') continue;
     const birthYear = getBirthYear(student.birthDate);
     if (!birthYear) continue;
 
     const currentCat = calculateExtendedCategoryForYear(student.birthDate, refYear);
     const nextCat = calculateExtendedCategoryForYear(student.birthDate, refYear + 1);
+
+    // Se já foi efetivado para a categoria seguinte, não exibe mais como pendente
+    if (student.category === nextCat) continue;
 
     if (currentCat !== nextCat) {
       transitions.push({
@@ -163,6 +172,30 @@ export function getBirthMonthAndDay(isoDate: string): { month: number; day: numb
     month: Number(match[2]) - 1, // 0-indexed
     day: Number(match[3]),
   };
+}
+
+export function getDaysUntilBirthday(
+  monthIndex: number,
+  day: number,
+  referenceDate: Date = new Date(),
+): number {
+  const todayYear = referenceDate.getFullYear();
+  const todayMonth = referenceDate.getMonth();
+  const todayDay = referenceDate.getDate();
+
+  if (monthIndex === todayMonth) {
+    if (day >= todayDay) {
+      return day - todayDay;
+    }
+    const nextYearUtc = Date.UTC(todayYear + 1, monthIndex, day);
+    const todayUtc = Date.UTC(todayYear, todayMonth, todayDay);
+    return Math.round((nextYearUtc - todayUtc) / 86400000);
+  }
+
+  const targetYear = monthIndex < todayMonth ? todayYear + 1 : todayYear;
+  const targetUtc = Date.UTC(targetYear, monthIndex, day);
+  const todayUtc = Date.UTC(todayYear, todayMonth, todayDay);
+  return Math.round((targetUtc - todayUtc) / 86400000);
 }
 
 export const MONTH_NAMES_PT = [
@@ -360,12 +393,16 @@ export function getMissingDocuments(
   return missing;
 }
 
+export type ChampionshipTrafficLight = 'green' | 'yellow' | 'red';
+
 export interface ChampionshipEligibilityResult {
   eligible: boolean;
+  trafficLight: ChampionshipTrafficLight;
   uniformOk: boolean;
   jerseyOk: boolean;
   docsOk: boolean;
   siteOk: boolean;
+  hasExpiredExam: boolean;
   blockers: string[];
 }
 
@@ -377,10 +414,15 @@ export function evaluateChampionshipEligibility(
   const hasRg = Boolean(student.documents.rgAluno);
   const hasEletro = Boolean(student.documents.eletrocardiograma);
   const atestadoInfo = getDocumentValidityInfo(student, 'atestadoMedico');
+  const laudoInfo = getDocumentValidityInfo(student, 'laudo');
   const hasAtestado =
     Boolean(student.documents.atestadoMedico) && atestadoInfo.state !== 'expired';
-  const docsOk = hasRg && hasEletro && hasAtestado;
+  const laudoNotExpired = laudoInfo.state !== 'expired';
+  const docsOk = hasRg && hasEletro && hasAtestado && laudoNotExpired;
   const siteOk = Boolean(student.championship.registeredOnSite);
+
+  const hasExpiredExam =
+    atestadoInfo.state === 'expired' || laudoInfo.state === 'expired';
 
   const blockers: string[] = [];
   if (!uniformOk) blockers.push('Uniforme atualizado');
@@ -394,14 +436,34 @@ export function evaluateChampionshipEligibility(
         : 'Atestado Médico',
     );
   }
+  if (!laudoNotExpired) {
+    blockers.push('Laudo Cardiológico (vencido)');
+  }
   if (!siteOk) blockers.push('Inscrição no site');
+
+  let trafficLight: ChampionshipTrafficLight;
+  if (blockers.length === 0) {
+    trafficLight = 'green';
+  } else if (
+    hasExpiredExam ||
+    !siteOk ||
+    !jerseyOk ||
+    !uniformOk ||
+    (!hasRg && !hasEletro && !student.documents.atestadoMedico)
+  ) {
+    trafficLight = 'red';
+  } else {
+    trafficLight = 'yellow';
+  }
 
   return {
     eligible: blockers.length === 0,
+    trafficLight,
     uniformOk,
     jerseyOk,
     docsOk,
     siteOk,
+    hasExpiredExam,
     blockers,
   };
 }

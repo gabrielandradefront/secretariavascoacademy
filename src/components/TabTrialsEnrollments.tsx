@@ -19,18 +19,20 @@ import {
 } from 'lucide-react';
 import {
   AcademySettings,
-  CATEGORIES,
   Category,
   DOCUMENT_ITEMS,
   DocumentKey,
   EnrollmentChecklistKey,
+  STUDENT_CATEGORIES,
   Student,
+  StudentCategory,
   TRIAL_STATUSES,
   TrialClass,
   TrialStatus,
   UniformPrefill,
   VALIDITY_DOCUMENT_KEYS,
   ValidityDocumentKey,
+  getStudentGroupLink,
 } from '../types/academy';
 import {
   DocumentValidityState,
@@ -56,7 +58,7 @@ interface TabTrialsEnrollmentsProps {
   onAddDirectStudent: (data: {
     name: string;
     birthDate: string;
-    category: Category;
+    category: StudentCategory;
     guardianName: string;
     whatsapp: string;
     classesSchedule: string;
@@ -70,6 +72,7 @@ interface TabTrialsEnrollmentsProps {
   ) => void;
   onMarkStudentDocsOk: (studentId: string) => void;
   onMarkAllDocsOk: (studentIds: string[]) => void;
+  onUpdateStudentCategory: (studentId: string, category: StudentCategory) => void;
   onDeleteStudent: (studentId: string) => void;
   onOpenUniformForStudent: (prefill: UniformPrefill) => void;
   onNotify: (type: 'success' | 'error' | 'info', text: string) => void;
@@ -105,6 +108,7 @@ export function TabTrialsEnrollments({
   onUpdateDocumentIssuedDate,
   onMarkStudentDocsOk,
   onMarkAllDocsOk,
+  onUpdateStudentCategory,
   onDeleteStudent,
   onOpenUniformForStudent,
   onNotify,
@@ -122,13 +126,15 @@ export function TabTrialsEnrollments({
   const [showDirectForm, setShowDirectForm] = useState(false);
   const [directName, setDirectName] = useState('');
   const [directBirthDate, setDirectBirthDate] = useState('');
+  const [directCategory, setDirectCategory] = useState<StudentCategory>('Sub 11');
+  const [directCategoryManual, setDirectCategoryManual] = useState(false);
   const [directGuardian, setDirectGuardian] = useState('');
   const [directWhatsapp, setDirectWhatsapp] = useState('');
   const [directSchedule, setDirectSchedule] = useState('');
 
   // Filtros e expansão dos cards de Matrícula
   const [studentSearch, setStudentSearch] = useState('');
-  const [studentCategoryFilter, setStudentCategoryFilter] = useState<Category | 'Todas'>('Todas');
+  const [studentCategoryFilter, setStudentCategoryFilter] = useState<StudentCategory | 'Todas'>('Todas');
   const [studentStatusFilter, setStudentStatusFilter] = useState<
     'all' | 'pending' | 'complete' | 'expiring'
   >('all');
@@ -199,7 +205,9 @@ export function TabTrialsEnrollments({
     const created = onAddDirectStudent({
       name: directName.trim(),
       birthDate: directBirthDate,
-      category: calculateCategory(directBirthDate),
+      category: directCategoryManual
+        ? directCategory
+        : calculateCategory(directBirthDate),
       guardianName: directGuardian.trim(),
       whatsapp: directWhatsapp.trim(),
       classesSchedule: directSchedule.trim(),
@@ -207,6 +215,8 @@ export function TabTrialsEnrollments({
 
     setDirectName('');
     setDirectBirthDate('');
+    setDirectCategory('Sub 11');
+    setDirectCategoryManual(false);
     setDirectGuardian('');
     setDirectWhatsapp('');
     setDirectSchedule('');
@@ -217,7 +227,7 @@ export function TabTrialsEnrollments({
 
   const handleCopyTrialConfirmation = async (trial: TrialClass) => {
     const groupLink =
-      settings.generalGroupLink?.trim() || settings.groupLinks[trial.category] || '';
+      settings.generalGroupLink?.trim() || getStudentGroupLink(settings, trial.category);
     const message = renderTemplate(settings.templates.trialConfirmation, {
       ALUNO: trial.studentName,
       RESPONSAVEL: trial.guardianName,
@@ -252,10 +262,7 @@ export function TabTrialsEnrollments({
   };
 
   const handleCopyWelcome = async (student: Student) => {
-    const groupLink =
-      settings.groupLinks[student.category]?.trim() ||
-      settings.generalGroupLink?.trim() ||
-      '';
+    const groupLink = getStudentGroupLink(settings, student.category);
     const message = renderTemplate(settings.templates.welcome, {
       ALUNO: student.name,
       RESPONSAVEL: student.guardianName,
@@ -271,10 +278,7 @@ export function TabTrialsEnrollments({
   };
 
   const handleCopyGroupLink = async (student: Student) => {
-    const link =
-      settings.groupLinks[student.category]?.trim() ||
-      settings.generalGroupLink?.trim() ||
-      '';
+    const link = getStudentGroupLink(settings, student.category);
     if (!link) {
       onNotify('error', `Link do grupo ${student.category} não configurado na Aba 4.`);
       return;
@@ -296,7 +300,7 @@ export function TabTrialsEnrollments({
 
     const pendingList = missing.map((item) => `• ${item}`).join('\n');
     const groupLink =
-      settings.generalGroupLink?.trim() || settings.groupLinks[student.category] || '';
+      settings.generalGroupLink?.trim() || getStudentGroupLink(settings, student.category);
     const message = renderTemplate(settings.templates.documentReminder, {
       ALUNO: student.name,
       RESPONSAVEL: student.guardianName,
@@ -584,12 +588,12 @@ export function TabTrialsEnrollments({
                 aria-label="Filtrar por categoria"
                 value={studentCategoryFilter}
                 onChange={(e) =>
-                  setStudentCategoryFilter(e.target.value as Category | 'Todas')
+                  setStudentCategoryFilter(e.target.value as StudentCategory | 'Todas')
                 }
                 className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
               >
                 <option value="Todas">Todas as categorias</option>
-                {CATEGORIES.map((cat) => (
+                {STUDENT_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
                   </option>
@@ -651,7 +655,13 @@ export function TabTrialsEnrollments({
                           {student.name}
                         </td>
                         <td className="px-4 py-3 text-xs font-semibold text-slate-700 whitespace-nowrap">
-                          {student.category}
+                          {student.category === 'Turma Mista' ? (
+                            <span className="inline-block rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-800">
+                              Turma Mista
+                            </span>
+                          ) : (
+                            student.category
+                          )}
                         </td>
                         <td className="px-5 py-3">
                           <div className="flex flex-wrap gap-1.5">
@@ -1019,7 +1029,7 @@ export function TabTrialsEnrollments({
                     Nascimento *
                   </label>
                   {computedDirectCategory && (
-                    <span className="text-xs font-semibold text-[#b91c1c]">
+                    <span className="text-[11px] font-semibold text-[#b91c1c]">
                       {computedDirectCategory}
                     </span>
                   )}
@@ -1028,9 +1038,35 @@ export function TabTrialsEnrollments({
                   type="date"
                   required
                   value={directBirthDate}
-                  onChange={(e) => setDirectBirthDate(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setDirectBirthDate(val);
+                    if (val && !directCategoryManual) {
+                      setDirectCategory(calculateCategory(val));
+                    }
+                  }}
                   className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                 />
+              </div>
+
+              <div className="lg:col-span-2">
+                <label className="block text-xs font-medium text-slate-600">
+                  Categoria / Turma
+                </label>
+                <select
+                  value={directCategory}
+                  onChange={(e) => {
+                    setDirectCategory(e.target.value as StudentCategory);
+                    setDirectCategoryManual(true);
+                  }}
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                >
+                  {STUDENT_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="lg:col-span-2">
@@ -1047,7 +1083,7 @@ export function TabTrialsEnrollments({
                 />
               </div>
 
-              <div className="lg:col-span-2">
+              <div className="lg:col-span-1">
                 <label className="block text-xs font-medium text-slate-600">
                   WhatsApp
                 </label>
@@ -1056,20 +1092,20 @@ export function TabTrialsEnrollments({
                   value={directWhatsapp}
                   onChange={(e) => setDirectWhatsapp(e.target.value)}
                   placeholder="(21) 99999-9999"
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                  className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-2 text-sm tabular-nums focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                 />
               </div>
 
-              <div className="lg:col-span-2">
+              <div className="lg:col-span-1">
                 <label className="block text-xs font-medium text-slate-600">
-                  Turma / Horário
+                  Turma / Hor.
                 </label>
                 <input
                   type="text"
                   value={directSchedule}
                   onChange={(e) => setDirectSchedule(e.target.value)}
-                  placeholder="Ex.: Ter/Qui 18h"
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                  placeholder="Ter/Qui 18h"
+                  className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-2 text-sm focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
                 />
               </div>
 
@@ -1103,12 +1139,12 @@ export function TabTrialsEnrollments({
               aria-label="Filtrar por categoria"
               value={studentCategoryFilter}
               onChange={(e) =>
-                setStudentCategoryFilter(e.target.value as Category | 'Todas')
+                setStudentCategoryFilter(e.target.value as StudentCategory | 'Todas')
               }
               className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-[#b91c1c] focus:outline-none"
             >
               <option value="Todas">Todas as categorias</option>
-              {CATEGORIES.map((cat) => (
+              {STUDENT_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
                   {cat}
                 </option>
@@ -1217,6 +1253,11 @@ export function TabTrialsEnrollments({
                         <h3 className="text-base font-semibold text-slate-900">
                           {student.name}
                         </h3>
+                        {student.category === 'Turma Mista' && (
+                          <span className="inline-flex items-center rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-800 whitespace-nowrap">
+                            Turma Mista
+                          </span>
+                        )}
                         <span
                           className={`text-xs font-semibold ${
                             progress.isComplete ? 'text-emerald-700' : 'text-amber-700'
@@ -1228,7 +1269,27 @@ export function TabTrialsEnrollments({
                         </span>
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 tabular-nums">
-                        <span className="font-medium text-slate-700">{student.category}</span>
+                        {readOnly ? (
+                          <span className="font-medium text-slate-700">{student.category}</span>
+                        ) : (
+                          <select
+                            aria-label={`Alterar categoria de ${student.name}`}
+                            value={student.category}
+                            onChange={(e) =>
+                              onUpdateStudentCategory(
+                                student.id,
+                                e.target.value as StudentCategory,
+                              )
+                            }
+                            className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs font-medium text-slate-700 hover:border-slate-300 focus:border-[#b91c1c] focus:outline-none"
+                          >
+                            {STUDENT_CATEGORIES.map((cat) => (
+                              <option key={cat} value={cat}>
+                                {cat}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                         <span aria-hidden="true">·</span>
                         <span>Nasc. {formatDateBR(student.birthDate)}</span>
                         <span aria-hidden="true">·</span>
