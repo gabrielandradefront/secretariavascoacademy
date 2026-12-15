@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Download,
   Upload,
@@ -8,6 +8,8 @@ import {
   X,
   Lock,
   Unlock,
+  Settings,
+  AlertTriangle,
 } from 'lucide-react';
 import { ActiveTab } from '../types/academy';
 import { SyncStatus } from '../services/supabaseClient';
@@ -17,9 +19,11 @@ interface HeaderProps {
   activeTab: ActiveTab;
   onTabChange: (tab: ActiveTab) => void;
   hasDemoData: boolean;
+  studentsCount: number;
   onExportBackup: () => void;
   onRestoreBackup: (file: File) => void;
   onClearDemoData: () => void;
+  onResetStudentsBase: () => void;
   onOpenBirthdays: () => void;
   syncStatus: SyncStatus;
   lastSyncedAt: string | null;
@@ -44,9 +48,11 @@ export function Header({
   activeTab,
   onTabChange,
   hasDemoData,
+  studentsCount,
   onExportBackup,
   onRestoreBackup,
   onClearDemoData,
+  onResetStudentsBase,
   onOpenBirthdays,
   syncStatus,
   lastSyncedAt,
@@ -55,18 +61,65 @@ export function Header({
   tabCounts,
 }: HeaderProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
   const [confirmClearDemo, setConfirmClearDemo] = useState(false);
   const [dismissedBirthdayAlert, setDismissedBirthdayAlert] = useState(false);
 
   const monthAlert = isLastFiveDaysOfMonth();
   const nextMonthName = MONTH_NAMES_PT[monthAlert.nextMonthIndex];
 
+  useEffect(() => {
+    if (!settingsMenuOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(event.target as Node)
+      ) {
+        setSettingsMenuOpen(false);
+        setConfirmClearDemo(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSettingsMenuOpen(false);
+        setConfirmClearDemo(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [settingsMenuOpen]);
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       onRestoreBackup(file);
+      setSettingsMenuOpen(false);
     }
     e.target.value = '';
+  };
+
+  const handleResetBaseClick = () => {
+    if (readOnly) return;
+    const firstConfirm = window.confirm(
+      `Deseja zerar toda a base atual de alunos (${studentsCount} registro(s)), matrículas e aniversariantes? Esta ação não pode ser desfeita.`,
+    );
+    if (!firstConfirm) return;
+
+    const secondConfirm = window.confirm(
+      'CONFIRMAÇÃO FINAL: Todos os alunos, checklists de matrícula e documentos serão removidos (suas configurações e arte base serão mantidas) e sincronizados com o Supabase. Confirmar limpeza?',
+    );
+    if (!secondConfirm) return;
+
+    onResetStudentsBase();
+    setSettingsMenuOpen(false);
   };
 
   const getTabCount = (id: ActiveTab): number | null => {
@@ -90,8 +143,8 @@ export function Header({
 
       {/* Cabeçalho principal escuro #111827 */}
       <header className="border-b border-slate-800 bg-[#111827] text-white">
-        {/* Linha 1: Marca + Status Nuvem + Modo Coordenação + Backup */}
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+        {/* Linha 1: Barra superior limpa (Marca + Status Nuvem + Engrenagem de Configurações) */}
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           {/* Marca */}
           <div className="flex items-center gap-3 shrink-0">
             <span
@@ -105,9 +158,8 @@ export function Header({
             </span>
           </div>
 
-          {/* Controles de Status Nuvem, Modo Coordenação e Backup */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Pílula discreta de status da nuvem */}
+          {/* Pílula da nuvem + Botão único de Configurações */}
+          <div className="flex items-center gap-2.5">
             <div
               role="status"
               aria-live="polite"
@@ -133,110 +185,190 @@ export function Header({
                 <span>
                   Nuvem Sincronizada
                   {formattedSyncTime ? (
-                    <span className="ml-1 text-emerald-300/80 tabular-nums">
+                    <span className="hidden sm:inline ml-1 text-emerald-300/80 tabular-nums">
                       · {formattedSyncTime}
                     </span>
                   ) : null}
                 </span>
               )}
               {syncStatus === 'syncing' && <span>Sincronizando...</span>}
-              {syncStatus === 'offline' && <span>Modo Offline (Salvo localmente)</span>}
+              {syncStatus === 'offline' && <span>Modo Offline</span>}
             </div>
 
-            {/* Alternador Modo Coordenação (Somente Leitura) */}
-            <button
-              type="button"
-              onClick={onToggleReadOnly}
-              aria-pressed={readOnly}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                readOnly
-                  ? 'border-amber-400/60 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30'
-                  : 'border-slate-700 bg-slate-800/70 text-slate-200 hover:border-slate-500 hover:text-white'
-              }`}
-              title="Bloqueia edições acidentais para consulta pela coordenação"
-            >
-              {readOnly ? (
-                <Lock className="h-3.5 w-3.5 text-amber-300" />
-              ) : (
-                <Unlock className="h-3.5 w-3.5 text-slate-400" />
-              )}
-              <span>Modo Coordenação (Somente Leitura)</span>
-            </button>
-
-            {/* Limpar Dados Exemplo */}
-            {hasDemoData && !confirmClearDemo && (
+            {/* Menu unificado de Configurações */}
+            <div ref={menuContainerRef} className="relative">
               <button
                 type="button"
-                disabled={readOnly}
-                onClick={() => setConfirmClearDemo(true)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-red-500/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap shrink-0"
-                title={
-                  readOnly
-                    ? 'Desative o Modo Coordenação para limpar exemplos'
-                    : 'Remover registros fictícios iniciais'
-                }
+                onClick={() => setSettingsMenuOpen((open) => !open)}
+                aria-expanded={settingsMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Configurações"
+                title="Configurações"
+                className={`relative inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  settingsMenuOpen
+                    ? 'border-slate-500 bg-slate-800 text-white'
+                    : readOnly
+                      ? 'border-amber-400/60 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30'
+                      : 'border-slate-700 bg-slate-800/70 text-slate-200 hover:border-slate-500 hover:text-white'
+                }`}
               >
-                <Trash2 className="h-3.5 w-3.5 text-slate-400" />
-                <span className="hidden sm:inline">Limpar Exemplo</span>
+                <Settings className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline">Configurações</span>
+                {readOnly && (
+                  <Lock
+                    className="h-3 w-3 text-amber-300"
+                    aria-label="Modo Coordenação ativo"
+                  />
+                )}
               </button>
-            )}
 
-            {hasDemoData && confirmClearDemo && !readOnly && (
-              <div className="flex items-center gap-1.5 rounded-md border border-red-500/50 bg-red-950/80 px-2.5 py-1 text-xs">
-                <span className="text-red-100 whitespace-nowrap">Limpar exemplos?</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClearDemoData();
-                    setConfirmClearDemo(false);
-                  }}
-                  className="rounded bg-[#b91c1c] px-2 py-0.5 font-medium text-white hover:bg-red-700 whitespace-nowrap"
+              {settingsMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Menu de Configurações"
+                  className="absolute right-0 mt-2 w-72 origin-top-right rounded-lg border border-slate-200 bg-white p-1.5 text-slate-800 shadow-xl ring-1 ring-black/5 z-50"
                 >
-                  Sim
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmClearDemo(false)}
-                  className="rounded px-1.5 py-0.5 text-slate-300 hover:text-white whitespace-nowrap"
-                >
-                  Não
-                </button>
-              </div>
-            )}
+                  <div className="border-b border-slate-100 px-3 py-2">
+                    <p className="text-xs font-semibold text-slate-900">
+                      Configurações & Manutenção
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      Acesso rápido da secretaria e backup local
+                    </p>
+                  </div>
 
-            {/* Exportar e Restaurar JSON */}
-            <button
-              type="button"
-              onClick={onExportBackup}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-transparent px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-800 hover:text-white whitespace-nowrap shrink-0"
-              title="Exportar backup completo (.JSON)"
-            >
-              <Download className="h-3.5 w-3.5 text-slate-400" />
-              <span className="hidden sm:inline">Exportar .JSON</span>
-            </button>
+                  <div className="py-1 space-y-0.5">
+                    {/* 1. Alternador Modo Coordenação */}
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={readOnly}
+                      onClick={() => {
+                        onToggleReadOnly();
+                      }}
+                      className={`flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-xs transition-colors ${
+                        readOnly
+                          ? 'bg-amber-50 text-amber-900 hover:bg-amber-100'
+                          : 'text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 font-medium">
+                        {readOnly ? (
+                          <Lock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                        ) : (
+                          <Unlock className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                        )}
+                        <span>Modo Coordenação (Somente Leitura)</span>
+                      </span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                          readOnly
+                            ? 'bg-amber-200 text-amber-900'
+                            : 'bg-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {readOnly ? 'ATIVO' : 'OFF'}
+                      </span>
+                    </button>
 
-            <button
-              type="button"
-              disabled={readOnly}
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#b91c1c] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#991b1b] disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap shrink-0"
-              title={
-                readOnly
-                  ? 'Desative o Modo Coordenação para restaurar backup'
-                  : 'Restaurar backup (.JSON)'
-              }
-            >
-              <Upload className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Restaurar .JSON</span>
-            </button>
+                    {/* 2. Exportar .JSON */}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onExportBackup();
+                        setSettingsMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100"
+                    >
+                      <Download className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                      <span>Exportar .JSON (Backup completo)</span>
+                    </button>
 
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json,application/json"
-              onChange={handleFileChange}
-              className="hidden"
-            />
+                    {/* 3. Restaurar .JSON */}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={readOnly}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <Upload className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                      <span>Restaurar .JSON</span>
+                    </button>
+
+                    {/* Limpar Dados de Exemplo (se houver) */}
+                    {hasDemoData && !confirmClearDemo && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={readOnly}
+                        onClick={() => setConfirmClearDemo(true)}
+                        className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                        <span>Limpar Dados de Exemplo</span>
+                      </button>
+                    )}
+
+                    {hasDemoData && confirmClearDemo && !readOnly && (
+                      <div className="mx-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs">
+                        <p className="font-medium text-slate-700">
+                          Remover registros de exemplo?
+                        </p>
+                        <div className="mt-1.5 flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClearDemoData();
+                              setConfirmClearDemo(false);
+                              setSettingsMenuOpen(false);
+                            }}
+                            className="rounded bg-[#b91c1c] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#991b1b]"
+                          >
+                            Confirmar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmClearDemo(false)}
+                            className="rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 4. Zerar Base de Alunos (Alerta) */}
+                  <div className="mt-1 border-t border-slate-100 pt-1.5">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={readOnly}
+                      onClick={handleResetBaseClick}
+                      className="flex w-full items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-left text-xs font-semibold text-red-700 transition-colors hover:border-red-300 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-45"
+                      title={
+                        readOnly
+                          ? 'Desative o Modo Coordenação para zerar a base'
+                          : 'Limpa alunos, matrículas e aniversariantes mantendo configurações e arte base'
+                      }
+                    >
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-red-600" />
+                      <span>Zerar Base de Alunos</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+            </div>
           </div>
         </div>
 

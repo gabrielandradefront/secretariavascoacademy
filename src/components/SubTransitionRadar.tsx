@@ -1,0 +1,184 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowRightLeft,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Search,
+} from 'lucide-react';
+import { Student } from '../types/academy';
+import { getReferenceYear, getSubTransitions } from '../utils/category';
+import { buildTransitionCopyText, copyToClipboard } from '../utils/templates';
+
+interface SubTransitionRadarProps {
+  students: Student[];
+  sectionTitlePrefix?: string;
+  onNotify: (type: 'success' | 'error' | 'info', text: string) => void;
+}
+
+function normalizeSearch(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+export function SubTransitionRadar({
+  students,
+  sectionTitlePrefix = '',
+  onNotify,
+}: SubTransitionRadarProps) {
+  const refYear = getReferenceYear();
+  const [isOpen, setIsOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const transitions = useMemo(
+    () => getSubTransitions(students, refYear),
+    [students, refYear],
+  );
+
+  const filteredTransitions = useMemo(() => {
+    const q = normalizeSearch(searchQuery);
+    if (!q) return transitions;
+    return transitions.filter((t) => {
+      const hay = normalizeSearch(
+        `${t.student.name} ${t.birthYear} ${t.currentCategory} ${t.nextCategory}`,
+      );
+      return hay.includes(q);
+    });
+  }, [transitions, searchQuery]);
+
+  const handleCopyTransitions = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const listToCopy = filteredTransitions.length > 0 ? filteredTransitions : transitions;
+    const text = buildTransitionCopyText(listToCopy, refYear + 1);
+    if (!text) {
+      onNotify('info', 'Nenhum atleta em transição de categoria para copiar.');
+      return;
+    }
+    const ok = await copyToClipboard(text);
+    if (ok) {
+      onNotify('success', `Radar de transição de Sub (${refYear + 1}) copiado.`);
+    }
+  };
+
+  return (
+    <section className="rounded-lg border border-[#e2e8f0] bg-white">
+      {/* Cabeçalho clicável retrátil */}
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((v) => !v)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setIsOpen((v) => !v);
+          }
+        }}
+        className="flex cursor-pointer flex-wrap items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-slate-50/70"
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <ArrowRightLeft className="h-5 w-5 shrink-0 text-slate-600" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="text-base font-semibold text-slate-900">
+                {sectionTitlePrefix}Radar de Transição de Categoria (Sub) ({refYear} → {refYear + 1})
+              </h2>
+              <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-700">
+                {transitions.length}{' '}
+                {transitions.length === 1 ? 'atleta' : 'atletas'}
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Atletas ativos que mudam de categoria na virada de ano pelo ano de nascimento.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {transitions.length > 0 && (
+            <button
+              type="button"
+              onClick={handleCopyTransitions}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 whitespace-nowrap"
+            >
+              <Copy className="h-3.5 w-3.5 text-slate-500" />
+              <span>Copiar Radar</span>
+            </button>
+          )}
+          <span
+            aria-hidden="true"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500"
+          >
+            {isOpen ? (
+              <ChevronUp className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4" />
+            )}
+          </span>
+        </div>
+      </div>
+
+      {isOpen && (
+        <div className="border-t border-[#e2e8f0]">
+          {/* Barra de pesquisa inline */}
+          <div className="border-b border-[#e2e8f0] bg-[#f8fafc] px-5 py-3">
+            <div className="relative max-w-md">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar por nome do atleta, ano de nascimento ou categoria (ex.: Sub 11)..."
+                className="w-full rounded-md border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+              />
+            </div>
+          </div>
+
+          <div className="p-5">
+            {transitions.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                Nenhum aluno ativo cadastrado muda de categoria em {refYear + 1}.
+              </p>
+            ) : filteredTransitions.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                Nenhum atleta encontrado para "{searchQuery}".
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
+                      <th className="py-2 pr-3">Aluno</th>
+                      <th className="px-3 py-2">Ano Nasc.</th>
+                      <th className="py-2 pl-3 text-right">Transição</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredTransitions.map((t) => (
+                      <tr key={t.student.id}>
+                        <td className="py-2.5 pr-3 font-medium text-slate-900">
+                          {t.student.name}
+                        </td>
+                        <td className="px-3 py-2.5 text-xs tabular-nums text-slate-500">
+                          {t.birthYear}
+                        </td>
+                        <td className="py-2.5 pl-3 text-right text-xs font-semibold whitespace-nowrap">
+                          <span className="text-slate-600">{t.currentCategory}</span>
+                          <span className="mx-1.5 text-slate-400">→</span>
+                          <span className="text-[#b91c1c]">{t.nextCategory}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

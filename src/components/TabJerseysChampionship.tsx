@@ -20,6 +20,7 @@ import {
   getCategoryYearRangeLabel,
   getReferenceYear,
 } from '../utils/category';
+import { SubTransitionRadar } from './SubTransitionRadar';
 
 interface TabJerseysChampionshipProps {
   students: Student[];
@@ -591,6 +592,13 @@ export function TabJerseysChampionship({
           )}
         </div>
       </section>
+
+      {/* SEÇÃO 3: RADAR DE TRANSIÇÃO DE CATEGORIA (SUB) RETRÁTIL E COM BUSCA */}
+      <SubTransitionRadar
+        students={students}
+        sectionTitlePrefix="3. "
+        onNotify={onNotify}
+      />
     </div>
   );
 }

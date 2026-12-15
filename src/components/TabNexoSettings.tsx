@@ -3,7 +3,6 @@ import {
   Upload,
   Copy,
   Cake,
-  ArrowRightLeft,
   Save,
   RotateCcw,
   FileSpreadsheet,
@@ -37,7 +36,6 @@ import {
 import {
   MONTH_NAMES_PT,
   getReferenceYear,
-  getSubTransitions,
   isLastFiveDaysOfMonth,
 } from '../utils/category';
 import {
@@ -47,11 +45,11 @@ import {
 } from '../utils/nexoImport';
 import {
   buildBirthdayCopyText,
-  buildTransitionCopyText,
   copyToClipboard,
   getBirthdaysForMonth,
 } from '../utils/templates';
 import { BirthdayArtGenerator } from './BirthdayArtGenerator';
+import { SubTransitionRadar } from './SubTransitionRadar';
 
 interface TabNexoSettingsProps {
   students: Student[];
@@ -258,12 +256,6 @@ export function TabNexoSettings({
     [birthdays, selectedMonth],
   );
 
-  // Radar de transição de Sub
-  const transitions = useMemo(
-    () => getSubTransitions(students, refYear),
-    [students, refYear],
-  );
-
   const handleCopyBirthdays = async () => {
     const ok = await copyToClipboard(birthdayText);
     if (ok) {
@@ -271,18 +263,6 @@ export function TabNexoSettings({
         'success',
         `Lista de aniversariantes de ${MONTH_NAMES_PT[selectedMonth]} copiada.`,
       );
-    }
-  };
-
-  const handleCopyTransitions = async () => {
-    const text = buildTransitionCopyText(transitions, refYear + 1);
-    if (!text) {
-      onNotify('info', 'Nenhum atleta em transição de categoria para copiar.');
-      return;
-    }
-    const ok = await copyToClipboard(text);
-    if (ok) {
-      onNotify('success', `Radar de transição de Sub (${refYear + 1}) copiado.`);
     }
   };
 
@@ -636,69 +616,12 @@ export function TabNexoSettings({
         </div>
       </div>
 
-      {/* 3. RADAR DE TRANSIÇÃO DE SUB */}
-      <section className="flex flex-col rounded-lg border border-[#e2e8f0] bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
-          <div className="flex items-start gap-2.5">
-            <ArrowRightLeft className="mt-0.5 h-5 w-5 shrink-0 text-slate-600" />
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                3. Radar de Transição de Sub ({refYear} → {refYear + 1})
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Alunos ativos que mudam de categoria na virada de ano pelo ano de nascimento.
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled={transitions.length === 0}
-            onClick={handleCopyTransitions}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
-          >
-            <Copy className="h-3.5 w-3.5 text-slate-500" />
-            <span>Copiar Radar</span>
-          </button>
-        </div>
-
-        <div className="flex-1 p-5">
-          {transitions.length === 0 ? (
-            <p className="text-sm text-slate-500">
-              Nenhum aluno ativo cadastrado muda de categoria em {refYear + 1}.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
-                    <th className="py-2 pr-3">Aluno</th>
-                    <th className="px-3 py-2">Ano Nasc.</th>
-                    <th className="py-2 pl-3 text-right">Transição</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {transitions.map((t) => (
-                    <tr key={t.student.id}>
-                      <td className="py-2.5 pr-3 font-medium text-slate-900">
-                        {t.student.name}
-                      </td>
-                      <td className="px-3 py-2.5 text-xs tabular-nums text-slate-500">
-                        {t.birthYear}
-                      </td>
-                      <td className="py-2.5 pl-3 text-right text-xs font-semibold whitespace-nowrap">
-                        <span className="text-slate-600">{t.currentCategory}</span>
-                        <span className="mx-1.5 text-slate-400">→</span>
-                        <span className="text-[#b91c1c]">{t.nextCategory}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </section>
+      {/* 3. RADAR DE TRANSIÇÃO DE SUB (RETRÁTIL E COM BUSCA) */}
+      <SubTransitionRadar
+        students={students}
+        sectionTitlePrefix="3. "
+        onNotify={onNotify}
+      />
 
       {/* 4. BIBLIOTECA EDITÁVEL DE LINKS DE GRUPOS E MENSAGENS */}
       <section className="rounded-lg border border-[#e2e8f0] bg-white">

@@ -379,6 +379,19 @@ export default function App() {
     );
   };
 
+  const handleResetStudentsBase = () => {
+    if (guardReadOnly()) return;
+    setData((prev) => ({
+      ...prev,
+      students: [],
+      updatedAt: new Date().toISOString(),
+    }));
+    notify(
+      'success',
+      'Base de alunos, matrículas e aniversariantes zerada. Configurações e arte base mantidas.',
+    );
+  };
+
   const handleOpenBirthdays = () => {
     setActiveTab('nexo');
     window.setTimeout(() => {
@@ -893,9 +906,11 @@ export default function App() {
         activeTab={activeTab}
         onTabChange={setActiveTab}
         hasDemoData={hasDemoData}
+        studentsCount={data.students.length}
         onExportBackup={handleExportBackup}
         onRestoreBackup={handleRestoreBackup}
         onClearDemoData={handleClearDemoData}
+        onResetStudentsBase={handleResetStudentsBase}
         onOpenBirthdays={handleOpenBirthdays}
         syncStatus={syncStatus}
         lastSyncedAt={lastSyncedAt}

@@ -43,16 +43,17 @@ export function DeskNotesDrawer({
 
   return (
     <>
-      {/* Botão flutuante com margem inferior segura de 76px */}
+      {/* Botão flutuante minimalista com margem inferior segura de 76px */}
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed right-6 bottom-[76px] z-40 inline-flex items-center gap-2.5 rounded-lg border border-slate-700 bg-[#111827] px-4 py-2.5 text-sm font-medium text-white shadow-md transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b91c1c] focus-visible:ring-offset-2 whitespace-nowrap"
+        title="Recados do Balcão"
+        aria-label="Recados do Balcão"
+        className="fixed right-6 bottom-[76px] z-40 flex h-12 w-12 items-center justify-center rounded-xl border border-slate-700 bg-[#111827] text-white shadow-lg transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b91c1c] focus-visible:ring-offset-2"
       >
-        <StickyNote className="h-4 w-4 text-red-400 shrink-0" />
-        <span>Recados do Balcão</span>
+        <StickyNote className="h-5 w-5 text-red-400" />
         {openCount > 0 && (
-          <span className="rounded bg-[#b91c1c] px-1.5 py-0.5 text-xs font-semibold tabular-nums text-white">
+          <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#b91c1c] px-1 text-[11px] font-bold tabular-nums text-white ring-2 ring-white">
             {openCount}
           </span>
         )}
