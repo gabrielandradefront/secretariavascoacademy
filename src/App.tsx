@@ -8,12 +8,14 @@ import {
   EnrollmentChecklistKey,
   JerseyOrigin,
   MessageTemplateKey,
+  NexoNewStudentDocMode,
   Student,
   TrialClass,
   TrialStatus,
   UniformOrder,
   UniformOrderStatus,
   UniformPrefill,
+  createAllDocumentsCompleted,
   createEmptyChecklist,
   createEmptyDocuments,
 } from './types/academy';
@@ -539,6 +541,50 @@ export default function App() {
     }));
   };
 
+  const handleMarkStudentDocsOk = (studentId: string) => {
+    if (guardReadOnly()) return;
+    const now = new Date().toISOString();
+    const target = data.students.find((s) => s.id === studentId);
+    setData((prev) => ({
+      ...prev,
+      students: prev.students.map((s) =>
+        s.id === studentId
+          ? {
+              ...s,
+              documents: createAllDocumentsCompleted(),
+              updatedAt: now,
+            }
+          : s,
+      ),
+    }));
+    if (target) {
+      notify('success', `Todos os 8 documentos de ${target.name} marcados como OK.`);
+    }
+  };
+
+  const handleMarkAllDocsOk = (studentIds: string[]) => {
+    if (guardReadOnly()) return;
+    if (studentIds.length === 0) return;
+    const targetSet = new Set(studentIds);
+    const now = new Date().toISOString();
+    setData((prev) => ({
+      ...prev,
+      students: prev.students.map((s) =>
+        targetSet.has(s.id)
+          ? {
+              ...s,
+              documents: createAllDocumentsCompleted(),
+              updatedAt: now,
+            }
+          : s,
+      ),
+    }));
+    notify(
+      'success',
+      `Documentação regularizada (8/8 OK) para ${studentIds.length} aluno(s).`,
+    );
+  };
+
   const handleDeleteStudent = (studentId: string) => {
     if (guardReadOnly()) return;
     setData((prev) => ({
@@ -726,15 +772,19 @@ export default function App() {
   };
 
   // --- Handlers Aba 4: NexoControl & Configurações ---
-  const handleConfirmNexoImport = (preview: NexoImportPreview) => {
+  const handleConfirmNexoImport = (
+    preview: NexoImportPreview,
+    newStudentDocMode: NexoNewStudentDocMode,
+  ) => {
     if (guardReadOnly()) return;
     setData((prev) => ({
       ...prev,
-      students: applyMergedNexoImport(prev.students, preview),
+      students: applyMergedNexoImport(prev.students, preview, newStudentDocMode),
     }));
+    const totalImported = preview.toCreate.length + preview.toMerge.length;
     notify(
       'success',
-      `Importação concluída: ${preview.toCreate.length} novo(s) e ${preview.toMerge.length} mesclado(s) mantendo checklists.`,
+      `Importação concluída: ${totalImported} ativo(s) importado(s)/atualizado(s), ${preview.ignoredStaffCount} professor(es)/equipe ignorado(s) e ${preview.ignoredInactiveCount} desativado(s) excluído(s).`,
     );
   };
 
@@ -868,6 +918,8 @@ export default function App() {
             onAddDirectStudent={handleAddDirectStudent}
             onToggleChecklist={handleToggleChecklist}
             onToggleDocument={handleToggleDocument}
+            onMarkStudentDocsOk={handleMarkStudentDocsOk}
+            onMarkAllDocsOk={handleMarkAllDocsOk}
             onDeleteStudent={handleDeleteStudent}
             onOpenUniformForStudent={handleOpenUniformForStudent}
             onNotify={notify}

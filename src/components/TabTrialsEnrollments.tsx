@@ -3,6 +3,7 @@ import {
   Copy,
   UserPlus,
   Check,
+  CheckCheck,
   ChevronDown,
   ChevronUp,
   Search,
@@ -53,6 +54,8 @@ interface TabTrialsEnrollmentsProps {
   }) => Student;
   onToggleChecklist: (studentId: string, key: EnrollmentChecklistKey) => void;
   onToggleDocument: (studentId: string, docKey: DocumentKey) => void;
+  onMarkStudentDocsOk: (studentId: string) => void;
+  onMarkAllDocsOk: (studentIds: string[]) => void;
   onDeleteStudent: (studentId: string) => void;
   onOpenUniformForStudent: (prefill: UniformPrefill) => void;
   onNotify: (type: 'success' | 'error' | 'info', text: string) => void;
@@ -70,6 +73,8 @@ export function TabTrialsEnrollments({
   onAddDirectStudent,
   onToggleChecklist,
   onToggleDocument,
+  onMarkStudentDocsOk,
+  onMarkAllDocsOk,
   onDeleteStudent,
   onOpenUniformForStudent,
   onNotify,
@@ -270,6 +275,14 @@ export function TabTrialsEnrollments({
       return true;
     });
   }, [students, studentSearch, studentCategoryFilter, studentStatusFilter]);
+
+  const filteredStudentsPendingDocsIds = useMemo(
+    () =>
+      filteredStudents
+        .filter((s) => getMissingDocuments(s).length > 0)
+        .map((s) => s.id),
+    [filteredStudents],
+  );
 
   const summaryStats = useMemo(() => {
     const activeTrials = trials.filter((t) => t.status === 'Agendada' || t.status === 'Compareceu').length;
@@ -739,6 +752,20 @@ export function TabTrialsEnrollments({
                 </button>
               ))}
             </div>
+
+            {!readOnly && filteredStudentsPendingDocsIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onMarkAllDocsOk(filteredStudentsPendingDocsIds)}
+                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-800 transition-colors hover:border-emerald-300 hover:bg-emerald-100 whitespace-nowrap"
+                title="Marcar todos os 8 documentos como entregues para os alunos exibidos"
+              >
+                <CheckCheck className="h-3.5 w-3.5 text-emerald-700" />
+                <span>
+                  Marcar todos como Docs OK ({filteredStudentsPendingDocsIds.length})
+                </span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -1040,17 +1067,30 @@ export function TabTrialsEnrollments({
                       </button>
 
                       {missingDocs.length > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => handleCopyMissingDocs(student)}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 whitespace-nowrap"
-                        >
-                          <Copy className="h-3 w-3 text-slate-500" />
-                          <span>
-                            Copiar Cobrança ({missingDocs.length} pendente
-                            {missingDocs.length > 1 ? 's' : ''})
-                          </span>
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {!readOnly && (
+                            <button
+                              type="button"
+                              onClick={() => onMarkStudentDocsOk(student.id)}
+                              className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 transition-colors hover:border-emerald-300 hover:bg-emerald-100 whitespace-nowrap"
+                              title="Marcar todos os 8 documentos deste aluno como entregues"
+                            >
+                              <Check className="h-3 w-3 text-emerald-700" />
+                              <span>Marcar Docs OK</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleCopyMissingDocs(student)}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 whitespace-nowrap"
+                          >
+                            <Copy className="h-3 w-3 text-slate-500" />
+                            <span>
+                              Copiar Cobrança ({missingDocs.length} pendente
+                              {missingDocs.length > 1 ? 's' : ''})
+                            </span>
+                          </button>
+                        </div>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
                           <Check className="h-3.5 w-3.5" />

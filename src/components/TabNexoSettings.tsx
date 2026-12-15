@@ -23,6 +23,7 @@ import {
   Category,
   DEFAULT_TEMPLATES,
   MessageTemplateKey,
+  NexoNewStudentDocMode,
   Student,
 } from '../types/academy';
 import {
@@ -61,7 +62,10 @@ interface TabNexoSettingsProps {
   syncError: string | null;
   onSupabaseConfigChanged: () => void;
   onForceSync: () => void;
-  onConfirmNexoImport: (preview: NexoImportPreview) => void;
+  onConfirmNexoImport: (
+    preview: NexoImportPreview,
+    newStudentDocMode: NexoNewStudentDocMode,
+  ) => void;
   onUpdateGroupLink: (category: Category, url: string) => void;
   onUpdateTemplate: (key: MessageTemplateKey, value: string) => void;
   onUpdateBirthdayArt: (patch: Partial<BirthdayArtConfig>) => void;
@@ -140,6 +144,16 @@ export function TabNexoSettings({
   const [importPreview, setImportPreview] = useState<NexoImportPreview | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [isParsing, setIsParsing] = useState(false);
+  const [newStudentDocMode, setNewStudentDocMode] =
+    useState<NexoNewStudentDocMode>('docs_ok');
+  const [lastImportSummary, setLastImportSummary] = useState<{
+    importedCount: number;
+    createdCount: number;
+    mergedCount: number;
+    ignoredStaffCount: number;
+    ignoredInactiveCount: number;
+    removedPanelCount: number;
+  } | null>(null);
 
   // Estado local do bloco Conexão Nuvem / Supabase
   const effectiveCfg = getEffectiveSupabaseConfig();
@@ -197,6 +211,7 @@ export function TabNexoSettings({
     if (readOnly) return;
     setIsParsing(true);
     setImportError(null);
+    setLastImportSummary(null);
     try {
       const preview = await parseNexoControlFile(file, students);
       setImportPreview(preview);
@@ -221,7 +236,15 @@ export function TabNexoSettings({
 
   const handleApplyImport = () => {
     if (readOnly || !importPreview) return;
-    onConfirmNexoImport(importPreview);
+    onConfirmNexoImport(importPreview, newStudentDocMode);
+    setLastImportSummary({
+      importedCount: importPreview.toCreate.length + importPreview.toMerge.length,
+      createdCount: importPreview.toCreate.length,
+      mergedCount: importPreview.toMerge.length,
+      ignoredStaffCount: importPreview.ignoredStaffCount,
+      ignoredInactiveCount: importPreview.ignoredInactiveCount,
+      removedPanelCount: importPreview.toRemove.length,
+    });
     setImportPreview(null);
   };
 
@@ -291,6 +314,71 @@ export function TabNexoSettings({
         </div>
 
         <div className="p-5 space-y-4">
+          {/* Seletor rápido de status inicial de documentos para novos alunos */}
+          <div className="rounded-lg border border-slate-200 bg-[#f8fafc] p-3.5">
+            <div className="text-xs font-semibold text-slate-800">
+              Documentos iniciais para alunos novos da planilha
+            </div>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Alunos já existentes no painel sempre mantêm seus documentos e status de matrícula intactos.
+            </p>
+            <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label
+                className={`flex items-start gap-2.5 rounded-md border px-3 py-2 text-xs transition-colors ${
+                  readOnly ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+                } ${
+                  newStudentDocMode === 'docs_ok'
+                    ? 'border-[#b91c1c] bg-white ring-1 ring-[#b91c1c]/15'
+                    : 'border-slate-200 bg-white/70 hover:bg-white'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="nexo-doc-mode"
+                  disabled={readOnly}
+                  checked={newStudentDocMode === 'docs_ok'}
+                  onChange={() => setNewStudentDocMode('docs_ok')}
+                  className="mt-0.5 h-3.5 w-3.5 accent-[#b91c1c]"
+                />
+                <div>
+                  <div className="font-semibold text-slate-900">
+                    Alunos já matriculados (Documentos OK)
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-500">
+                    Padrão para carga inicial — marca os 8 documentos como entregues.
+                  </div>
+                </div>
+              </label>
+
+              <label
+                className={`flex items-start gap-2.5 rounded-md border px-3 py-2 text-xs transition-colors ${
+                  readOnly ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+                } ${
+                  newStudentDocMode === 'docs_pending'
+                    ? 'border-[#b91c1c] bg-white ring-1 ring-[#b91c1c]/15'
+                    : 'border-slate-200 bg-white/70 hover:bg-white'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="nexo-doc-mode"
+                  disabled={readOnly}
+                  checked={newStudentDocMode === 'docs_pending'}
+                  onChange={() => setNewStudentDocMode('docs_pending')}
+                  className="mt-0.5 h-3.5 w-3.5 accent-[#b91c1c]"
+                />
+                <div>
+                  <div className="font-semibold text-slate-900">
+                    Novas matrículas (Documentos Pendentes)
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-500">
+                    Cria alunos novos com dossiê pendente para cobrança no balcão.
+                  </div>
+                </div>
+              </label>
+            </div>
+          </div>
+
           <div
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
@@ -308,7 +396,7 @@ export function TabNexoSettings({
               Arraste a exportação do NexoControl (.csv, .xlsx ou .xls) ou clique para selecionar
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Colunas reconhecidas: Nome · Data de Nascimento · Status do Aluno · WhatsApp Responsável · Turmas e Horários
+              Colunas reconhecidas: Nome · Data de Nascimento · Status · Responsável · WhatsApp · Turmas (professores, equipe e alunos desativados/inativos são filtrados automaticamente)
             </p>
             <button
               type="button"
@@ -335,6 +423,32 @@ export function TabNexoSettings({
             </div>
           )}
 
+          {lastImportSummary && !importPreview && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+              <div>
+                <strong>Importação concluída:</strong>{' '}
+                <span className="tabular-nums">
+                  {lastImportSummary.importedCount} aluno(s) ativo(s) importado(s)/atualizado(s) (
+                  {lastImportSummary.createdCount} novo(s),{' '}
+                  {lastImportSummary.mergedCount} atualizado(s)) ·{' '}
+                  {lastImportSummary.ignoredStaffCount} professor(es)/equipe ignorado(s) ·{' '}
+                  {lastImportSummary.ignoredInactiveCount} desativado(s)/inativo(s) excluído(s)
+                  {lastImportSummary.removedPanelCount > 0
+                    ? ` (${lastImportSummary.removedPanelCount} removido(s) da lista do painel)`
+                    : ''}
+                  .
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLastImportSummary(null)}
+                className="font-medium text-emerald-800 hover:underline"
+              >
+                Fechar
+              </button>
+            </div>
+          )}
+
           {importPreview && (
             <div className="rounded-lg border border-slate-200 bg-white">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-[#f8fafc] px-4 py-3">
@@ -343,9 +457,15 @@ export function TabNexoSettings({
                     Pré-visualização: {importPreview.fileName}
                   </div>
                   <div className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                    {importPreview.toCreate.length} aluno(s) novo(s) ·{' '}
-                    {importPreview.toMerge.length} aluno(s) mesclado(s) mantendo dados locais ·{' '}
-                    Colunas: {importPreview.detectedColumns.join(', ')}
+                    {importPreview.toCreate.length} ativo(s) novo(s) (
+                    {newStudentDocMode === 'docs_ok' ? 'Docs OK' : 'Docs Pendentes'}) ·{' '}
+                    {importPreview.toMerge.length} ativo(s) atualizado(s) preservando docs/matrícula ·{' '}
+                    {importPreview.ignoredStaffCount} professor(es)/equipe ignorado(s) ·{' '}
+                    {importPreview.ignoredInactiveCount} desativado(s) excluído(s)
+                    {importPreview.toRemove.length > 0
+                      ? ` (${importPreview.toRemove.length} será(ão) removido(s) do painel)`
+                      : ''}{' '}
+                    · Colunas: {importPreview.detectedColumns.join(', ')}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -381,6 +501,16 @@ export function TabNexoSettings({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
+                    {importPreview.toRemove.map(({ existing, rawStatus }, idx) => (
+                      <tr key={`r-${idx}`} className="bg-red-50/40">
+                        <td className="px-4 py-2 font-medium text-red-700">Excluir do painel</td>
+                        <td className="px-4 py-2 font-medium text-slate-900">{existing.name}</td>
+                        <td className="px-4 py-2 tabular-nums text-slate-600">{existing.birthDate || '—'}</td>
+                        <td className="px-4 py-2 text-red-700">{rawStatus}</td>
+                        <td className="px-4 py-2 tabular-nums text-slate-600">{existing.whatsapp || '—'}</td>
+                        <td className="px-4 py-2 text-slate-600">{existing.classesSchedule || '—'}</td>
+                      </tr>
+                    ))}
                     {importPreview.toMerge.map(({ incoming }, idx) => (
                       <tr key={`m-${idx}`}>
                         <td className="px-4 py-2 font-medium text-blue-700">Mesclar</td>

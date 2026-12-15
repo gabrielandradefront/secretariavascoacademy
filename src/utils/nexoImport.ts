@@ -1,7 +1,11 @@
 import * as XLSX from 'xlsx';
 import {
+  CATEGORIES,
+  Category,
+  NexoNewStudentDocMode,
   NexoStudentStatus,
   Student,
+  createAllDocumentsCompleted,
   createEmptyChecklist,
   createEmptyDocuments,
 } from '../types/academy';
@@ -10,7 +14,10 @@ import { calculateCategory, generateId } from './category';
 export interface ParsedNexoRow {
   name: string;
   birthDate: string; // YYYY-MM-DD
+  categoryHint?: Category;
   nexoStatus: NexoStudentStatus;
+  hasStatusColumn: boolean;
+  guardianName: string;
   whatsapp: string;
   classesSchedule: string;
 }
@@ -21,33 +28,132 @@ export interface NexoImportPreview {
   validRows: ParsedNexoRow[];
   toCreate: ParsedNexoRow[];
   toMerge: { incoming: ParsedNexoRow; existing: Student }[];
+  toRemove: { incomingName: string; rawStatus: string; existing: Student }[];
   invalidCount: number;
+  ignoredStaffCount: number;
+  ignoredInactiveCount: number;
   detectedColumns: string[];
 }
 
-function normalizeHeader(value: string): string {
+const STAFF_KEYWORDS = [
+  'professor',
+  'professora',
+  'professores',
+  'prof',
+  'docente',
+  'treinador',
+  'treinadora',
+  'treinadores',
+  'tecnico',
+  'tecnica',
+  'tecnicos',
+  'coordenador',
+  'coordenadora',
+  'coordenadores',
+  'staff',
+  'funcionario',
+  'funcionaria',
+  'funcionarios',
+  'colaborador',
+  'colaboradora',
+  'colaboradores',
+];
+
+const INACTIVE_KEYWORDS = [
+  'desativado',
+  'desativada',
+  'desativados',
+  'desativadas',
+  'inativo',
+  'inativa',
+  'inativos',
+  'inativas',
+  'cancelado',
+  'cancelada',
+  'cancelados',
+  'canceladas',
+  'trancado',
+  'trancada',
+  'trancados',
+  'trancadas',
+  'bloqueado',
+  'bloqueada',
+  'bloqueados',
+  'bloqueadas',
+  'suspenso',
+  'suspensa',
+  'suspensos',
+  'suspensas',
+];
+
+const STAFF_REGEX = new RegExp(
+  `(?:^|[^a-z0-9])(${STAFF_KEYWORDS.join('|')})(?:$|[^a-z0-9])`,
+  'i',
+);
+
+const INACTIVE_REGEX = new RegExp(
+  `(?:^|[^a-z0-9])(${INACTIVE_KEYWORDS.join('|')})(?:$|[^a-z0-9])`,
+  'i',
+);
+
+function normalizeText(value: string): string {
   return value
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
+    .toLowerCase();
+}
+
+function normalizeHeader(value: string): string {
+  return normalizeText(value)
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
 
 export function normalizePersonName(name: string): string {
-  return name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
+  return normalizeText(name)
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function isStaffRow(row: unknown[]): boolean {
+  return row.some((cell) => {
+    const raw = String(cell ?? '').trim();
+    if (!raw) return false;
+    return STAFF_REGEX.test(normalizeText(raw));
+  });
+}
+
+function findInactiveTermInRow(row: unknown[]): string | null {
+  for (const cell of row) {
+    const raw = String(cell ?? '').trim();
+    if (!raw) continue;
+    const match = normalizeText(raw).match(INACTIVE_REGEX);
+    if (match) {
+      return raw;
+    }
+  }
+  return null;
+}
+
+function parseCategoryHint(raw: unknown): Category | undefined {
+  const norm = normalizeText(String(raw ?? '')).replace(/[^a-z0-9]/g, '');
+  if (!norm) return undefined;
+  for (const cat of CATEGORIES) {
+    const catNorm = cat.toLowerCase().replace(/\s+/g, '');
+    if (norm.includes(catNorm)) return cat;
+    const digits = cat.replace(/\D/g, '');
+    const shortDigits = String(Number(digits));
+    if (norm === `sub${shortDigits}` || norm === `sub0${shortDigits}`) {
+      return cat;
+    }
+  }
+  return undefined;
 }
 
 function parseNexoDate(raw: unknown): string {
   if (raw === null || raw === undefined || raw === '') return '';
 
   if (typeof raw === 'number' && raw > 10000 && raw < 90000) {
-    // Excel serial date
     const parsed = XLSX.SSF.parse_date_code(raw);
     if (parsed && parsed.y && parsed.m && parsed.d) {
       const y = String(parsed.y).padStart(4, '0');
@@ -88,7 +194,13 @@ function parseNexoDate(raw: unknown): string {
 
 function parseNexoStatus(raw: unknown): NexoStudentStatus {
   const str = normalizeHeader(String(raw ?? ''));
-  if (str.includes('inativ') || str.includes('cancel') || str.includes('desist')) {
+  if (
+    str.includes('inativ') ||
+    str.includes('desativ') ||
+    str.includes('cancel') ||
+    str.includes('desist') ||
+    str.includes('bloquead')
+  ) {
     return 'Inativo';
   }
   if (str.includes('tranc') || str.includes('paus') || str.includes('susp')) {
@@ -163,6 +275,25 @@ function findColumnIndex(headers: string[], candidates: string[]): number {
   return -1;
 }
 
+function findMatchingStudent(
+  existingStudents: Student[],
+  name: string,
+  birthDate: string,
+): Student | undefined {
+  const normName = normalizePersonName(name);
+  const exactMatch = birthDate
+    ? existingStudents.find(
+        (st) =>
+          normalizePersonName(st.name) === normName &&
+          st.birthDate === birthDate,
+      )
+    : undefined;
+  return (
+    exactMatch ??
+    existingStudents.find((st) => normalizePersonName(st.name) === normName)
+  );
+}
+
 export async function parseNexoControlFile(
   file: File,
   existingStudents: Student[],
@@ -213,11 +344,24 @@ export async function parseNexoControlFile(
     'dt nascimento',
     'dt nasc',
   ]);
+  const categoryIdx = findColumnIndex(headers, [
+    'categoria',
+    'sub',
+  ]);
   const statusIdx = findColumnIndex(headers, [
     'status do aluno',
+    'situacao do aluno',
     'status',
     'situacao',
+    'estado',
     'matricula',
+  ]);
+  const guardianIdx = findColumnIndex(headers, [
+    'nome do responsavel',
+    'responsavel',
+    'nome responsavel',
+    'pai mae',
+    'filiacao',
   ]);
   const whatsappIdx = findColumnIndex(headers, [
     'whatsapp responsavel',
@@ -242,9 +386,19 @@ export async function parseNexoControlFile(
   }
 
   const validRows: ParsedNexoRow[] = [];
+  const toRemove: { incomingName: string; rawStatus: string; existing: Student }[] = [];
+  const removalSeenIds = new Set<string>();
   let invalidCount = 0;
+  let ignoredStaffCount = 0;
+  let ignoredInactiveCount = 0;
 
   for (const row of dataRows) {
+    // 1. Filtrar e ignorar professores / equipe verificando todas as colunas da linha
+    if (isStaffRow(row)) {
+      ignoredStaffCount++;
+      continue;
+    }
+
     const name = String(row[nameIdx] ?? '').trim();
     if (!name) {
       invalidCount++;
@@ -252,14 +406,47 @@ export async function parseNexoControlFile(
     }
 
     const birthDate = birthIdx !== -1 ? parseNexoDate(row[birthIdx]) : '';
-    const nexoStatus = statusIdx !== -1 ? parseNexoStatus(row[statusIdx]) : 'Ativo';
+
+    // 2. Filtrar alunos desativados / inativos / cancelados / trancados / bloqueados / suspensos
+    const inactiveMatch = findInactiveTermInRow(row);
+    const parsedStatus = statusIdx !== -1 ? parseNexoStatus(row[statusIdx]) : 'Ativo';
+    const isInactive = inactiveMatch !== null || parsedStatus !== 'Ativo';
+
+    if (isInactive) {
+      ignoredInactiveCount++;
+      // Sincronização de desativados: se já estava no painel, marca para exclusão automática
+      const existingMatch = findMatchingStudent(existingStudents, name, birthDate);
+      if (existingMatch && !removalSeenIds.has(existingMatch.id)) {
+        removalSeenIds.add(existingMatch.id);
+        toRemove.push({
+          incomingName: name,
+          rawStatus:
+            (statusIdx !== -1 ? String(row[statusIdx] ?? '').trim() : '') ||
+            inactiveMatch ||
+            parsedStatus,
+          existing: existingMatch,
+        });
+      }
+      continue;
+    }
+
+    const categoryHint =
+      categoryIdx !== -1
+        ? parseCategoryHint(row[categoryIdx])
+        : scheduleIdx !== -1
+          ? parseCategoryHint(row[scheduleIdx])
+          : undefined;
+    const guardianName = guardianIdx !== -1 ? String(row[guardianIdx] ?? '').trim() : '';
     const whatsapp = whatsappIdx !== -1 ? String(row[whatsappIdx] ?? '').trim() : '';
     const classesSchedule = scheduleIdx !== -1 ? String(row[scheduleIdx] ?? '').trim() : '';
 
     validRows.push({
       name,
       birthDate,
-      nexoStatus,
+      categoryHint,
+      nexoStatus: 'Ativo',
+      hasStatusColumn: statusIdx !== -1,
+      guardianName,
       whatsapp,
       classesSchedule,
     });
@@ -269,19 +456,10 @@ export async function parseNexoControlFile(
   const toMerge: { incoming: ParsedNexoRow; existing: Student }[] = [];
 
   for (const incoming of validRows) {
-    const normName = normalizePersonName(incoming.name);
-    const match = existingStudents.find((st) => {
-      const sameName = normalizePersonName(st.name) === normName;
-      if (!sameName) return false;
-      if (incoming.birthDate && st.birthDate) {
-        return incoming.birthDate === st.birthDate;
-      }
-      return true;
-    });
-
-    if (match) {
+    const match = findMatchingStudent(existingStudents, incoming.name, incoming.birthDate);
+    if (match && !removalSeenIds.has(match.id)) {
       toMerge.push({ incoming, existing: match });
-    } else {
+    } else if (!match) {
       toCreate.push(incoming);
     }
   }
@@ -289,7 +467,9 @@ export async function parseNexoControlFile(
   const detectedColumns = [
     nameIdx !== -1 ? `Nome (${headers[nameIdx]})` : null,
     birthIdx !== -1 ? `Nascimento (${headers[birthIdx]})` : null,
+    categoryIdx !== -1 ? `Categoria (${headers[categoryIdx]})` : null,
     statusIdx !== -1 ? `Status (${headers[statusIdx]})` : null,
+    guardianIdx !== -1 ? `Responsável (${headers[guardianIdx]})` : null,
     whatsappIdx !== -1 ? `WhatsApp (${headers[whatsappIdx]})` : null,
     scheduleIdx !== -1 ? `Turmas (${headers[scheduleIdx]})` : null,
   ].filter(Boolean) as string[];
@@ -300,40 +480,51 @@ export async function parseNexoControlFile(
     validRows,
     toCreate,
     toMerge,
+    toRemove,
     invalidCount,
+    ignoredStaffCount,
+    ignoredInactiveCount,
     detectedColumns,
   };
 }
 
 /**
- * Mescla os dados importados do NexoControl preservando todos os checklists,
- * dossiê de documentos, numeração de camisas e elegibilidade locais.
+ * Mescla os dados importados do NexoControl:
+ * - Alunos desativados encontrados no painel: removidos automaticamente da lista ativa.
+ * - Alunos ativos já existentes: preserva checklist de matrícula, dossiê de documentos,
+ *   numeração de camisas e elegibilidade locais, atualizando apenas dados cadastrais.
+ * - Alunos ativos novos: aplica o modo de documentos escolhido ('docs_ok' ou 'docs_pending').
  */
 export function applyMergedNexoImport(
   existingStudents: Student[],
   preview: NexoImportPreview,
+  newStudentDocMode: NexoNewStudentDocMode = 'docs_ok',
 ): Student[] {
   const now = new Date().toISOString();
-  const updatedList = [...existingStudents];
+  const removeIds = new Set(preview.toRemove.map((r) => r.existing.id));
+  const updatedList = existingStudents.filter((s) => !removeIds.has(s.id));
 
   for (const { incoming, existing } of preview.toMerge) {
     const idx = updatedList.findIndex((s) => s.id === existing.id);
     if (idx === -1) continue;
     const current = updatedList[idx];
     const resolvedBirthDate = incoming.birthDate || current.birthDate;
+    const resolvedCategory = resolvedBirthDate
+      ? calculateCategory(resolvedBirthDate)
+      : incoming.categoryHint ?? current.category;
 
     updatedList[idx] = {
       ...current,
       name: incoming.name,
       birthDate: resolvedBirthDate,
-      category: resolvedBirthDate ? calculateCategory(resolvedBirthDate) : current.category,
-      nexoStatus: incoming.nexoStatus,
+      category: resolvedCategory,
+      nexoStatus: 'Ativo',
+      guardianName: incoming.guardianName || current.guardianName,
       whatsapp: incoming.whatsapp || current.whatsapp,
       classesSchedule: incoming.classesSchedule || current.classesSchedule,
-      checklist: {
-        ...current.checklist,
-        nexoRegistered: true,
-      },
+      // Preserva integralmente checklist de matrícula e dossiê de documentos já marcados
+      checklist: { ...current.checklist },
+      documents: { ...current.documents },
       updatedAt: now,
     };
   }
@@ -342,17 +533,26 @@ export function applyMergedNexoImport(
     const checklist = createEmptyChecklist();
     checklist.nexoRegistered = true;
 
+    const documents =
+      newStudentDocMode === 'docs_ok'
+        ? createAllDocumentsCompleted()
+        : createEmptyDocuments();
+
+    const resolvedCategory = incoming.birthDate
+      ? calculateCategory(incoming.birthDate)
+      : incoming.categoryHint ?? 'Sub 09';
+
     updatedList.push({
       id: generateId('stu'),
       name: incoming.name,
       birthDate: incoming.birthDate,
-      category: calculateCategory(incoming.birthDate),
-      guardianName: 'Responsável (NexoControl)',
+      category: resolvedCategory,
+      guardianName: incoming.guardianName || 'Responsável (NexoControl)',
       whatsapp: incoming.whatsapp,
-      nexoStatus: incoming.nexoStatus,
+      nexoStatus: 'Ativo',
       classesSchedule: incoming.classesSchedule,
       checklist,
-      documents: createEmptyDocuments(),
+      documents,
       championship: {
         uniformUpdated: false,
         registeredOnSite: false,

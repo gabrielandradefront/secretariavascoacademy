@@ -259,6 +259,8 @@ export const DEFAULT_BIRTHDAY_ART_CONFIG: BirthdayArtConfig = {
   monthYPercent: 20,
 };
 
+export type NexoNewStudentDocMode = 'docs_ok' | 'docs_pending';
+
 export function createEmptyChecklist(): EnrollmentChecklist {
   return {
     nexoRegistered: false,
@@ -278,5 +280,18 @@ export function createEmptyDocuments(): DocumentChecklist {
     eletrocardiograma: false,
     atestadoMedico: false,
     contratoAssinado: false,
+  };
+}
+
+export function createAllDocumentsCompleted(): DocumentChecklist {
+  return {
+    rgAluno: true,
+    certidao: true,
+    rgResp: true,
+    comprovRes: true,
+    decEscolar: true,
+    eletrocardiograma: true,
+    atestadoMedico: true,
+    contratoAssinado: true,
   };
 }
