@@ -1,5 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, Image as ImageIcon, RotateCcw, SlidersHorizontal, Upload } from 'lucide-react';
+import {
+  Download,
+  Eye,
+  EyeOff,
+  Image as ImageIcon,
+  RotateCcw,
+  SlidersHorizontal,
+  Upload,
+} from 'lucide-react';
 import {
   BirthdayArtConfig,
   CATEGORIES,
@@ -69,12 +77,67 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function drawMalteseCross(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+) {
+  const inner = radius * 0.19;
+  const flare = radius * 0.52;
+  const notch = radius * 0.7;
+  const outer = radius;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  ctx.beginPath();
+  // Braço superior
+  ctx.moveTo(-inner, -inner);
+  ctx.lineTo(-flare, -outer);
+  ctx.lineTo(0, -notch);
+  ctx.lineTo(flare, -outer);
+  ctx.lineTo(inner, -inner);
+  // Braço direito
+  ctx.lineTo(outer, -flare);
+  ctx.lineTo(notch, 0);
+  ctx.lineTo(outer, flare);
+  ctx.lineTo(inner, inner);
+  // Braço inferior
+  ctx.lineTo(flare, outer);
+  ctx.lineTo(0, notch);
+  ctx.lineTo(-flare, outer);
+  ctx.lineTo(-inner, inner);
+  // Braço esquerdo
+  ctx.lineTo(-outer, flare);
+  ctx.lineTo(-notch, 0);
+  ctx.lineTo(-outer, -flare);
+  ctx.closePath();
+
+  // Contorno branco fino externo (desenhado antes do preenchimento para manter as pontas e o centro nítidos)
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 2;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = Math.max(2.5, radius * 0.16);
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+
+  // Preenchimento vermelho institucional sobre o interior do contorno
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = '#dc2626';
+  ctx.fill();
+
+  ctx.restore();
+}
+
 function drawDefaultOfficialTemplate(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
   monthNameUpper: string,
   monthY: number,
+  showMonthName: boolean,
 ) {
   // Fundo grafite escuro institucional
   const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
@@ -113,59 +176,58 @@ function drawDefaultOfficialTemplate(
   ctx.strokeRect(38, 38, width - 76, height - 76);
   ctx.restore();
 
-  // Cruz geométrica discreta no topo + título institucional
+  // Cruz de Malta vermelha com contorno branco fino ao lado de VASCO ACADEMY BANGU
   ctx.save();
   const cx = width / 2;
-  const crossY = 74;
-  ctx.fillStyle = '#b91c1c';
-  ctx.beginPath();
-  ctx.arc(cx, crossY, 22, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(250, 204, 21, 0.65)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  const brandTitle = 'VASCO ACADEMY BANGU';
+  ctx.font = '700 26px "Oswald", "Inter", sans-serif';
+  const titleWidth = ctx.measureText(brandTitle).width;
+  const crossRadius = 21;
+  const lockupGap = 14;
+  const totalLockupWidth = crossRadius * 2 + lockupGap + titleWidth;
+  const lockupStartX = cx - totalLockupWidth / 2;
+  const brandY = 94;
 
-  // Cruz interna branca
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(cx - 11, crossY - 3, 22, 6);
-  ctx.fillRect(cx - 3, crossY - 11, 6, 22);
+  drawMalteseCross(ctx, lockupStartX + crossRadius, brandY, crossRadius);
 
-  ctx.textAlign = 'center';
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#facc15';
-  ctx.font = '700 24px "Oswald", "Inter", sans-serif';
-  ctx.fillText('VASCO ACADEMY BANGU', cx, 122);
-
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = '700 54px "Oswald", "Inter", sans-serif';
-  ctx.fillText('ANIVERSARIANTES DO MÊS', cx, 174);
-  ctx.restore();
-
-  // Faixa vermelha institucional do mês
-  ctx.save();
-  const ribbonW = Math.min(540, width * 0.56);
-  const ribbonH = 66;
-  const ribbonX = (width - ribbonW) / 2;
-  const ribbonY = monthY - ribbonH / 2;
-
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-  ctx.shadowBlur = 16;
-  ctx.shadowOffsetY = 6;
-  drawRoundedRect(ctx, ribbonX, ribbonY, ribbonW, ribbonH, 8);
-  ctx.fillStyle = '#b91c1c';
-  ctx.fill();
-
-  ctx.shadowColor = 'transparent';
-  ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  ctx.fillText(brandTitle, lockupStartX + crossRadius * 2 + lockupGap, brandY + 1);
 
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '700 38px "Oswald", "Inter", sans-serif';
-  ctx.fillText(monthNameUpper, width / 2, monthY + 1);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 54px "Oswald", "Inter", sans-serif';
+  ctx.fillText('ANIVERSARIANTES DO MÊS', cx, 162);
   ctx.restore();
+
+  // Faixa vermelha institucional do mês (apenas quando visível)
+  if (showMonthName) {
+    ctx.save();
+    const ribbonW = Math.min(540, width * 0.56);
+    const ribbonH = 66;
+    const ribbonX = (width - ribbonW) / 2;
+    const ribbonY = monthY - ribbonH / 2;
+
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 6;
+    drawRoundedRect(ctx, ribbonX, ribbonY, ribbonW, ribbonH, 8);
+    ctx.fillStyle = '#b91c1c';
+    ctx.fill();
+
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 38px "Oswald", "Inter", sans-serif';
+    ctx.fillText(monthNameUpper, width / 2, monthY + 1);
+    ctx.restore();
+  }
 
   // Rodapé discreto institucional
   ctx.save();
@@ -237,12 +299,22 @@ function drawBirthdayPoster(
   const monthNum = String(monthIndex + 1).padStart(2, '0');
   const monthY = (config.monthYPercent / 100) * targetHeight;
   const namesStartY = (config.namesYPercent / 100) * targetHeight;
+  const showMonthName = config.showMonthName !== false;
 
   if (bgImage && bgImage.naturalWidth > 0) {
     ctx.drawImage(bgImage, 0, 0, targetWidth, targetHeight);
-    drawCustomMonthLabel(ctx, targetWidth, monthNameUpper, monthY);
+    if (showMonthName) {
+      drawCustomMonthLabel(ctx, targetWidth, monthNameUpper, monthY);
+    }
   } else {
-    drawDefaultOfficialTemplate(ctx, targetWidth, targetHeight, monthNameUpper, monthY);
+    drawDefaultOfficialTemplate(
+      ctx,
+      targetWidth,
+      targetHeight,
+      monthNameUpper,
+      monthY,
+      showMonthName,
+    );
   }
 
   if (birthdays.length === 0) {
@@ -707,10 +779,40 @@ export function BirthdayArtGenerator({
             <div className="rounded-md border border-slate-200 bg-white p-3.5 space-y-3.5">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
                 <SlidersHorizontal className="h-3.5 w-3.5 text-slate-500" />
-                <span>Ajuste Fino de Posição</span>
+                <span>Ajuste Fino & Exibição</span>
               </div>
 
-              <div className="space-y-1">
+              <button
+                type="button"
+                disabled={readOnly}
+                aria-pressed={config.showMonthName !== false}
+                onClick={() =>
+                  onUpdateConfig({ showMonthName: !(config.showMonthName !== false) })
+                }
+                className={`inline-flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                  config.showMonthName !== false
+                    ? 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                    : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2">
+                  {config.showMonthName !== false ? (
+                    <Eye className="h-3.5 w-3.5 text-slate-600 shrink-0" />
+                  ) : (
+                    <EyeOff className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                  )}
+                  <span>Exibir/Ocultar Mês na Arte</span>
+                </span>
+                <span className="text-[11px] font-semibold">
+                  {config.showMonthName !== false ? 'Visível' : 'Oculto'}
+                </span>
+              </button>
+
+              <div
+                className={`space-y-1 ${
+                  config.showMonthName === false ? 'opacity-50' : ''
+                }`}
+              >
                 <div className="flex items-center justify-between text-[11px]">
                   <label htmlFor="art-month-y" className="font-medium text-slate-600">
                     Posição do Nome do Mês
@@ -725,7 +827,7 @@ export function BirthdayArtGenerator({
                   min={5}
                   max={45}
                   step={1}
-                  disabled={readOnly}
+                  disabled={readOnly || config.showMonthName === false}
                   value={config.monthYPercent}
                   onChange={(e) =>
                     onUpdateConfig({ monthYPercent: Number(e.target.value) })

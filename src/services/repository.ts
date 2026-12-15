@@ -62,6 +62,16 @@ export function hydrateData(raw: Partial<AcademyData> | null | undefined): Acade
       birthdayArt: {
         ...DEFAULT_BIRTHDAY_ART_CONFIG,
         ...(raw.settings?.birthdayArt ?? {}),
+        showMonthName:
+          typeof raw.settings?.birthdayArt?.showMonthName === 'boolean'
+            ? raw.settings.birthdayArt.showMonthName
+            : DEFAULT_BIRTHDAY_ART_CONFIG.showMonthName,
+        hiddenByMonth:
+          raw.settings?.birthdayArt?.hiddenByMonth &&
+          typeof raw.settings.birthdayArt.hiddenByMonth === 'object' &&
+          !Array.isArray(raw.settings.birthdayArt.hiddenByMonth)
+            ? raw.settings.birthdayArt.hiddenByMonth
+            : {},
       },
     },
   };

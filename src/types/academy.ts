@@ -203,6 +203,8 @@ export interface BirthdayArtConfig {
   namesYPercent: number;
   fontSize: number;
   monthYPercent: number;
+  showMonthName: boolean;
+  hiddenByMonth: Record<string, string[]>;
 }
 
 export interface AcademySettings {
@@ -257,6 +259,8 @@ export const DEFAULT_BIRTHDAY_ART_CONFIG: BirthdayArtConfig = {
   namesYPercent: 34,
   fontSize: 28,
   monthYPercent: 20,
+  showMonthName: true,
+  hiddenByMonth: {},
 };
 
 export type NexoNewStudentDocMode = 'docs_ok' | 'docs_pending';

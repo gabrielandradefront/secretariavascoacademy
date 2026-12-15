@@ -10,10 +10,26 @@ import {
   Unlock,
   Settings,
   AlertTriangle,
+  Cloud,
+  Save,
+  RefreshCw,
+  Eye,
+  EyeOff,
+  ChevronDown,
+  ChevronUp,
+  Copy,
 } from 'lucide-react';
 import { ActiveTab } from '../types/academy';
-import { SyncStatus } from '../services/supabaseClient';
+import {
+  SyncStatus,
+  clearSupabaseConfig,
+  getEffectiveSupabaseConfig,
+  hasEnvSupabaseConfig,
+  readStoredSupabaseConfig,
+  saveSupabaseConfig,
+} from '../services/supabaseClient';
 import { MONTH_NAMES_PT, isLastFiveDaysOfMonth } from '../utils/category';
+import { copyToClipboard } from '../utils/templates';
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -27,8 +43,12 @@ interface HeaderProps {
   onOpenBirthdays: () => void;
   syncStatus: SyncStatus;
   lastSyncedAt: string | null;
+  syncError: string | null;
+  onSupabaseConfigChanged: () => void;
+  onForceSync: () => void;
   readOnly: boolean;
   onToggleReadOnly: () => void;
+  onNotify: (type: 'success' | 'error' | 'info', text: string) => void;
   tabCounts: {
     trialsPending: number;
     uniformsThursday: number;
@@ -44,6 +64,26 @@ const TABS: { id: ActiveTab; label: string }[] = [
   { id: 'nexo', label: 'NexoControl & Config.' },
 ];
 
+const SUPABASE_SQL_SNIPPET = `CREATE TABLE IF NOT EXISTS public.secretaria_estado (
+  id TEXT PRIMARY KEY,
+  dados JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Habilita leitura/escrita pela chave anon (ajuste políticas RLS conforme sua necessidade)
+ALTER TABLE public.secretaria_estado ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Acesso painel secretaria" ON public.secretaria_estado;
+CREATE POLICY "Acesso painel secretaria"
+  ON public.secretaria_estado
+  FOR ALL
+  TO anon, authenticated
+  USING (id = 'vasco_bangu_oficial')
+  WITH CHECK (id = 'vasco_bangu_oficial');
+
+-- Habilita atualização em tempo real (Realtime)
+ALTER PUBLICATION supabase_realtime ADD TABLE public.secretaria_estado;`;
+
 export function Header({
   activeTab,
   onTabChange,
@@ -56,52 +96,65 @@ export function Header({
   onOpenBirthdays,
   syncStatus,
   lastSyncedAt,
+  syncError,
+  onSupabaseConfigChanged,
+  onForceSync,
   readOnly,
   onToggleReadOnly,
+  onNotify,
   tabCounts,
 }: HeaderProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const menuContainerRef = useRef<HTMLDivElement | null>(null);
-  const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [confirmClearDemo, setConfirmClearDemo] = useState(false);
   const [dismissedBirthdayAlert, setDismissedBirthdayAlert] = useState(false);
+
+  // Estado local do bloco Conexão Nuvem / Supabase (dentro do modal de Configurações)
+  const effectiveCfg = getEffectiveSupabaseConfig();
+  const storedCfg = readStoredSupabaseConfig();
+  const envConfigured = hasEnvSupabaseConfig();
+  const [supabaseUrlInput, setSupabaseUrlInput] = useState<string>(
+    () => storedCfg.url || effectiveCfg.url || '',
+  );
+  const [supabaseKeyInput, setSupabaseKeyInput] = useState<string>(
+    () => storedCfg.anonKey || effectiveCfg.anonKey || '',
+  );
+  const [showAnonKey, setShowAnonKey] = useState(false);
+  const [showSqlHelp, setShowSqlHelp] = useState(false);
 
   const monthAlert = isLastFiveDaysOfMonth();
   const nextMonthName = MONTH_NAMES_PT[monthAlert.nextMonthIndex];
 
   useEffect(() => {
-    if (!settingsMenuOpen) return;
-
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        menuContainerRef.current &&
-        !menuContainerRef.current.contains(event.target as Node)
-      ) {
-        setSettingsMenuOpen(false);
-        setConfirmClearDemo(false);
-      }
-    };
+    if (!settingsModalOpen) return;
 
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setSettingsMenuOpen(false);
+        setSettingsModalOpen(false);
         setConfirmClearDemo(false);
       }
     };
 
-    document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleEscape);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleEscape);
     };
-  }, [settingsMenuOpen]);
+  }, [settingsModalOpen]);
+
+  const handleOpenSettingsModal = () => {
+    const nextStored = readStoredSupabaseConfig();
+    const nextEffective = getEffectiveSupabaseConfig();
+    setSupabaseUrlInput(nextStored.url || nextEffective.url || '');
+    setSupabaseKeyInput(nextStored.anonKey || nextEffective.anonKey || '');
+    setConfirmClearDemo(false);
+    setSettingsModalOpen(true);
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       onRestoreBackup(file);
-      setSettingsMenuOpen(false);
+      setSettingsModalOpen(false);
     }
     e.target.value = '';
   };
@@ -119,7 +172,46 @@ export function Header({
     if (!secondConfirm) return;
 
     onResetStudentsBase();
-    setSettingsMenuOpen(false);
+    setSettingsModalOpen(false);
+  };
+
+  const handleSaveSupabase = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (readOnly) return;
+    const url = supabaseUrlInput.trim();
+    const key = supabaseKeyInput.trim();
+    if (!url || !key) {
+      onNotify('error', 'Informe a URL do projeto e a Anon Key do Supabase.');
+      return;
+    }
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+        throw new Error('Protocolo inválido');
+      }
+    } catch {
+      onNotify('error', 'URL do Supabase inválida. Ex.: https://xyz.supabase.co');
+      return;
+    }
+
+    saveSupabaseConfig(url, key);
+    onSupabaseConfigChanged();
+    onNotify('success', 'Credenciais do Supabase salvas localmente. Conectando...');
+  };
+
+  const handleClearLocalSupabase = () => {
+    if (readOnly) return;
+    clearSupabaseConfig();
+    const nextCfg = getEffectiveSupabaseConfig();
+    setSupabaseUrlInput(nextCfg.url || '');
+    setSupabaseKeyInput(nextCfg.anonKey || '');
+    onSupabaseConfigChanged();
+    onNotify(
+      'info',
+      envConfigured
+        ? 'Configuração local removida; usando variáveis de ambiente.'
+        : 'Configuração local removida; operando em Modo Offline.',
+    );
   };
 
   const getTabCount = (id: ActiveTab): number | null => {
@@ -195,180 +287,30 @@ export function Header({
               {syncStatus === 'offline' && <span>Modo Offline</span>}
             </div>
 
-            {/* Menu unificado de Configurações */}
-            <div ref={menuContainerRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setSettingsMenuOpen((open) => !open)}
-                aria-expanded={settingsMenuOpen}
-                aria-haspopup="menu"
-                aria-label="Configurações"
-                title="Configurações"
-                className={`relative inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  settingsMenuOpen
-                    ? 'border-slate-500 bg-slate-800 text-white'
-                    : readOnly
-                      ? 'border-amber-400/60 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30'
-                      : 'border-slate-700 bg-slate-800/70 text-slate-200 hover:border-slate-500 hover:text-white'
-                }`}
-              >
-                <Settings className="h-4 w-4 shrink-0" />
-                <span className="hidden sm:inline">Configurações</span>
-                {readOnly && (
-                  <Lock
-                    className="h-3 w-3 text-amber-300"
-                    aria-label="Modo Coordenação ativo"
-                  />
-                )}
-              </button>
-
-              {settingsMenuOpen && (
-                <div
-                  role="menu"
-                  aria-label="Menu de Configurações"
-                  className="absolute right-0 mt-2 w-72 origin-top-right rounded-lg border border-slate-200 bg-white p-1.5 text-slate-800 shadow-xl ring-1 ring-black/5 z-50"
-                >
-                  <div className="border-b border-slate-100 px-3 py-2">
-                    <p className="text-xs font-semibold text-slate-900">
-                      Configurações & Manutenção
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-slate-500">
-                      Acesso rápido da secretaria e backup local
-                    </p>
-                  </div>
-
-                  <div className="py-1 space-y-0.5">
-                    {/* 1. Alternador Modo Coordenação */}
-                    <button
-                      type="button"
-                      role="menuitemcheckbox"
-                      aria-checked={readOnly}
-                      onClick={() => {
-                        onToggleReadOnly();
-                      }}
-                      className={`flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-xs transition-colors ${
-                        readOnly
-                          ? 'bg-amber-50 text-amber-900 hover:bg-amber-100'
-                          : 'text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        {readOnly ? (
-                          <Lock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                        ) : (
-                          <Unlock className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                        )}
-                        <span>Modo Coordenação (Somente Leitura)</span>
-                      </span>
-                      <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                          readOnly
-                            ? 'bg-amber-200 text-amber-900'
-                            : 'bg-slate-200 text-slate-600'
-                        }`}
-                      >
-                        {readOnly ? 'ATIVO' : 'OFF'}
-                      </span>
-                    </button>
-
-                    {/* 2. Exportar .JSON */}
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        onExportBackup();
-                        setSettingsMenuOpen(false);
-                      }}
-                      className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100"
-                    >
-                      <Download className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                      <span>Exportar .JSON (Backup completo)</span>
-                    </button>
-
-                    {/* 3. Restaurar .JSON */}
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={readOnly}
-                      onClick={() => fileInputRef.current?.click()}
-                      className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-45"
-                    >
-                      <Upload className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                      <span>Restaurar .JSON</span>
-                    </button>
-
-                    {/* Limpar Dados de Exemplo (se houver) */}
-                    {hasDemoData && !confirmClearDemo && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        disabled={readOnly}
-                        onClick={() => setConfirmClearDemo(true)}
-                        className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        <Trash2 className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                        <span>Limpar Dados de Exemplo</span>
-                      </button>
-                    )}
-
-                    {hasDemoData && confirmClearDemo && !readOnly && (
-                      <div className="mx-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs">
-                        <p className="font-medium text-slate-700">
-                          Remover registros de exemplo?
-                        </p>
-                        <div className="mt-1.5 flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClearDemoData();
-                              setConfirmClearDemo(false);
-                              setSettingsMenuOpen(false);
-                            }}
-                            className="rounded bg-[#b91c1c] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#991b1b]"
-                          >
-                            Confirmar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmClearDemo(false)}
-                            className="rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100"
-                          >
-                            Cancelar
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 4. Zerar Base de Alunos (Alerta) */}
-                  <div className="mt-1 border-t border-slate-100 pt-1.5">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={readOnly}
-                      onClick={handleResetBaseClick}
-                      className="flex w-full items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-left text-xs font-semibold text-red-700 transition-colors hover:border-red-300 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-45"
-                      title={
-                        readOnly
-                          ? 'Desative o Modo Coordenação para zerar a base'
-                          : 'Limpa alunos, matrículas e aniversariantes mantendo configurações e arte base'
-                      }
-                    >
-                      <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-red-600" />
-                      <span>Zerar Base de Alunos</span>
-                    </button>
-                  </div>
-                </div>
+            <button
+              type="button"
+              onClick={handleOpenSettingsModal}
+              aria-expanded={settingsModalOpen}
+              aria-haspopup="dialog"
+              aria-label="Configurações"
+              title="Configurações"
+              className={`relative inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                settingsModalOpen
+                  ? 'border-slate-500 bg-slate-800 text-white'
+                  : readOnly
+                    ? 'border-amber-400/60 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30'
+                    : 'border-slate-700 bg-slate-800/70 text-slate-200 hover:border-slate-500 hover:text-white'
+              }`}
+            >
+              <Settings className="h-4 w-4 shrink-0" />
+              <span className="hidden sm:inline">Configurações</span>
+              {readOnly && (
+                <Lock
+                  className="h-3 w-3 text-amber-300"
+                  aria-label="Modo Coordenação ativo"
+                />
               )}
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json,application/json"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-            </div>
+            </button>
           </div>
         </div>
 
@@ -411,6 +353,370 @@ export function Header({
           </nav>
         </div>
       </header>
+
+      {/* Modal unificado de Configurações (Administração + Backup + Conexão Supabase) */}
+      {settingsModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="settings-modal-title"
+        >
+          <div
+            className="fixed inset-0 bg-slate-950/50 transition-opacity"
+            onClick={() => {
+              setSettingsModalOpen(false);
+              setConfirmClearDemo(false);
+            }}
+            aria-hidden="true"
+          />
+
+          <div className="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-900 shadow-2xl">
+            {/* Cabeçalho do Modal */}
+            <div className="flex items-center justify-between border-b border-slate-200 bg-[#111827] px-5 py-4 text-white">
+              <div className="flex items-center gap-2.5">
+                <Settings className="h-4 w-4 text-red-400" />
+                <div>
+                  <h2 id="settings-modal-title" className="text-sm font-semibold">
+                    Configurações do Painel
+                  </h2>
+                  <p className="text-[11px] text-slate-300">
+                    Controle de acesso, backup JSON, limpeza da base e conexão Supabase
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSettingsModalOpen(false);
+                  setConfirmClearDemo(false);
+                }}
+                aria-label="Fechar configurações"
+                className="rounded-md p-1.5 text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Corpo rolável */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-6">
+              {/* Seção 1: Administração & Backup */}
+              <section className="space-y-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Administração & Backup
+                </h3>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {/* 1. Alternador Modo Coordenação */}
+                  <button
+                    type="button"
+                    onClick={onToggleReadOnly}
+                    aria-pressed={readOnly}
+                    className={`flex items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-left text-xs transition-colors sm:col-span-2 ${
+                      readOnly
+                        ? 'border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100'
+                        : 'border-slate-200 bg-[#f8fafc] text-slate-800 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 font-medium">
+                      {readOnly ? (
+                        <Lock className="h-4 w-4 text-amber-700 shrink-0" />
+                      ) : (
+                        <Unlock className="h-4 w-4 text-slate-500 shrink-0" />
+                      )}
+                      <span>Modo Coordenação (Somente Leitura)</span>
+                    </span>
+                    <span
+                      className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
+                        readOnly
+                          ? 'bg-amber-200 text-amber-900'
+                          : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {readOnly ? 'ATIVO' : 'DESATIVADO'}
+                    </span>
+                  </button>
+
+                  {/* 2. Exportar .JSON */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onExportBackup();
+                      setSettingsModalOpen(false);
+                    }}
+                    className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
+                  >
+                    <Download className="h-4 w-4 text-slate-500 shrink-0" />
+                    <span>Exportar .JSON (Backup completo)</span>
+                  </button>
+
+                  {/* 3. Restaurar .JSON */}
+                  <button
+                    type="button"
+                    disabled={readOnly}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    <Upload className="h-4 w-4 text-slate-500 shrink-0" />
+                    <span>Restaurar .JSON</span>
+                  </button>
+
+                  {/* Limpar Dados de Exemplo (se houver) */}
+                  {hasDemoData && !confirmClearDemo && (
+                    <button
+                      type="button"
+                      disabled={readOnly}
+                      onClick={() => setConfirmClearDemo(true)}
+                      className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 sm:col-span-2"
+                    >
+                      <Trash2 className="h-4 w-4 text-slate-500 shrink-0" />
+                      <span>Limpar Dados de Exemplo</span>
+                    </button>
+                  )}
+
+                  {hasDemoData && confirmClearDemo && !readOnly && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs sm:col-span-2">
+                      <span className="font-medium text-slate-700">
+                        Remover registros fictícios iniciais?
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClearDemoData();
+                            setConfirmClearDemo(false);
+                            setSettingsModalOpen(false);
+                          }}
+                          className="rounded bg-[#b91c1c] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#991b1b]"
+                        >
+                          Confirmar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmClearDemo(false)}
+                          className="rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 4. Zerar Base de Alunos */}
+                  <button
+                    type="button"
+                    disabled={readOnly}
+                    onClick={handleResetBaseClick}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-left text-xs font-semibold text-red-700 transition-colors hover:border-red-300 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-45 sm:col-span-2"
+                    title={
+                      readOnly
+                        ? 'Desative o Modo Coordenação para zerar a base'
+                        : 'Limpa alunos, matrículas e aniversariantes mantendo configurações e arte base'
+                    }
+                  >
+                    <span className="flex items-center gap-2">
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
+                      <span>Zerar Base de Alunos</span>
+                    </span>
+                    <span className="text-[11px] font-normal text-red-600 tabular-nums">
+                      {studentsCount} aluno(s) cadastrado(s)
+                    </span>
+                  </button>
+                </div>
+              </section>
+
+              {/* Seção 2: Conexão Nuvem / Supabase (movida da Aba 4) */}
+              <section className="rounded-lg border border-[#e2e8f0] bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-4 py-3.5">
+                  <div className="flex items-start gap-2.5">
+                    <Cloud className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" />
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900">
+                        Conexão Nuvem / Supabase
+                      </h3>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        Tabela <code className="font-mono text-slate-700">secretaria_estado</code> · registro{' '}
+                        <code className="font-mono text-slate-700">vasco_bangu_oficial</code>
+                      </p>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`text-[11px] font-medium ${
+                      syncStatus === 'synced'
+                        ? 'text-emerald-700'
+                        : syncStatus === 'syncing'
+                          ? 'text-amber-700'
+                          : 'text-red-700'
+                    }`}
+                  >
+                    {syncStatus === 'synced' &&
+                      `Conectado (${
+                        effectiveCfg.source === 'env'
+                          ? 'variáveis de ambiente'
+                          : 'configuração local'
+                      })${
+                        lastSyncedAt
+                          ? ` · ${new Date(lastSyncedAt).toLocaleTimeString('pt-BR', {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              second: '2-digit',
+                            })}`
+                          : ''
+                      }`}
+                    {syncStatus === 'syncing' && 'Sincronizando com Supabase...'}
+                    {syncStatus === 'offline' &&
+                      (effectiveCfg.source === 'none'
+                        ? 'Não configurado — Modo Offline'
+                        : 'Modo Offline (falha de conexão ou tabela pendente)')}
+                  </span>
+                </div>
+
+                <form onSubmit={handleSaveSupabase} className="p-4 space-y-3.5">
+                  {syncError && (
+                    <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                      <strong>Detalhe da última tentativa:</strong> {syncError}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="supabase-url-input"
+                        className="block text-xs font-medium text-slate-600"
+                      >
+                        URL do Projeto Supabase (VITE_SUPABASE_URL)
+                      </label>
+                      <input
+                        id="supabase-url-input"
+                        type="url"
+                        disabled={readOnly}
+                        value={supabaseUrlInput}
+                        onChange={(e) => setSupabaseUrlInput(e.target.value)}
+                        placeholder="https://seu-projeto.supabase.co"
+                        className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:bg-slate-100"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="supabase-key-input"
+                        className="block text-xs font-medium text-slate-600"
+                      >
+                        Chave Pública Anon (VITE_SUPABASE_ANON_KEY)
+                      </label>
+                      <div className="mt-1 flex gap-1.5">
+                        <input
+                          id="supabase-key-input"
+                          type={showAnonKey ? 'text' : 'password'}
+                          disabled={readOnly}
+                          value={supabaseKeyInput}
+                          onChange={(e) => setSupabaseKeyInput(e.target.value)}
+                          placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
+                          className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:bg-slate-100"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowAnonKey((v) => !v)}
+                          aria-label={showAnonKey ? 'Ocultar chave' : 'Mostrar chave'}
+                          className="rounded-md border border-slate-300 bg-white px-2.5 text-slate-600 transition-colors hover:bg-slate-50"
+                        >
+                          {showAnonKey ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="submit"
+                        disabled={readOnly}
+                        className="inline-flex items-center gap-1.5 rounded-md bg-[#111827] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+                      >
+                        <Save className="h-3.5 w-3.5" />
+                        <span>Salvar e Conectar</span>
+                      </button>
+
+                      {effectiveCfg.source !== 'none' && (
+                        <button
+                          type="button"
+                          onClick={onForceSync}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 whitespace-nowrap"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5 text-slate-500" />
+                          <span>Sincronizar Agora</span>
+                        </button>
+                      )}
+
+                      {(storedCfg.url || storedCfg.anonKey) && !readOnly && (
+                        <button
+                          type="button"
+                          onClick={handleClearLocalSupabase}
+                          className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-red-300 hover:text-red-700 whitespace-nowrap"
+                        >
+                          {envConfigured ? 'Usar Variáveis de Ambiente' : 'Desconectar'}
+                        </button>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowSqlHelp((v) => !v)}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 transition-colors hover:text-slate-900"
+                    >
+                      <span>SQL da tabela secretaria_estado</span>
+                      {showSqlHelp ? (
+                        <ChevronUp className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+
+                  {showSqlHelp && (
+                    <div className="rounded-md border border-slate-200 bg-[#f8fafc] p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-slate-700">
+                          Execute uma única vez no SQL Editor do seu projeto Supabase:
+                        </span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const ok = await copyToClipboard(SUPABASE_SQL_SNIPPET);
+                            if (ok) {
+                              onNotify('success', 'SQL copiado para a área de transferência.');
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          <Copy className="h-3 w-3" />
+                          <span>Copiar SQL</span>
+                        </button>
+                      </div>
+                      <pre className="overflow-x-auto rounded border border-slate-200 bg-white p-2.5 font-mono text-[11px] leading-relaxed text-slate-800">
+                        {SUPABASE_SQL_SNIPPET}
+                      </pre>
+                    </div>
+                  )}
+                </form>
+              </section>
+            </div>
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+        </div>
+      )}
 
       {/* Faixa de aviso quando Modo Coordenação (Somente Leitura) está ativo */}
       {readOnly && (

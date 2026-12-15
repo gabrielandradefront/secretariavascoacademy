@@ -8,12 +8,7 @@ import {
   FileSpreadsheet,
   CheckCircle2,
   Download,
-  Cloud,
-  RefreshCw,
-  Eye,
-  EyeOff,
-  ChevronDown,
-  ChevronUp,
+  X,
 } from 'lucide-react';
 import {
   AcademySettings,
@@ -25,14 +20,6 @@ import {
   NexoNewStudentDocMode,
   Student,
 } from '../types/academy';
-import {
-  SyncStatus,
-  clearSupabaseConfig,
-  getEffectiveSupabaseConfig,
-  hasEnvSupabaseConfig,
-  readStoredSupabaseConfig,
-  saveSupabaseConfig,
-} from '../services/supabaseClient';
 import {
   MONTH_NAMES_PT,
   getReferenceYear,
@@ -55,11 +42,6 @@ interface TabNexoSettingsProps {
   students: Student[];
   settings: AcademySettings;
   readOnly: boolean;
-  syncStatus: SyncStatus;
-  lastSyncedAt: string | null;
-  syncError: string | null;
-  onSupabaseConfigChanged: () => void;
-  onForceSync: () => void;
   onConfirmNexoImport: (
     preview: NexoImportPreview,
     newStudentDocMode: NexoNewStudentDocMode,
@@ -97,35 +79,10 @@ const TEMPLATE_META: {
   },
 ];
 
-const SUPABASE_SQL_SNIPPET = `CREATE TABLE IF NOT EXISTS public.secretaria_estado (
-  id TEXT PRIMARY KEY,
-  dados JSONB NOT NULL DEFAULT '{}'::jsonb,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- Habilita leitura/escrita pela chave anon (ajuste políticas RLS conforme sua necessidade)
-ALTER TABLE public.secretaria_estado ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "Acesso painel secretaria" ON public.secretaria_estado;
-CREATE POLICY "Acesso painel secretaria"
-  ON public.secretaria_estado
-  FOR ALL
-  TO anon, authenticated
-  USING (id = 'vasco_bangu_oficial')
-  WITH CHECK (id = 'vasco_bangu_oficial');
-
--- Habilita atualização em tempo real (Realtime)
-ALTER PUBLICATION supabase_realtime ADD TABLE public.secretaria_estado;`;
-
 export function TabNexoSettings({
   students,
   settings,
   readOnly,
-  syncStatus,
-  lastSyncedAt,
-  syncError,
-  onSupabaseConfigChanged,
-  onForceSync,
   onConfirmNexoImport,
   onUpdateGroupLink,
   onUpdateTemplate,
@@ -152,58 +109,6 @@ export function TabNexoSettings({
     ignoredInactiveCount: number;
     removedPanelCount: number;
   } | null>(null);
-
-  // Estado local do bloco Conexão Nuvem / Supabase
-  const effectiveCfg = getEffectiveSupabaseConfig();
-  const storedCfg = readStoredSupabaseConfig();
-  const envConfigured = hasEnvSupabaseConfig();
-  const [supabaseUrlInput, setSupabaseUrlInput] = useState<string>(
-    () => storedCfg.url || effectiveCfg.url || '',
-  );
-  const [supabaseKeyInput, setSupabaseKeyInput] = useState<string>(
-    () => storedCfg.anonKey || effectiveCfg.anonKey || '',
-  );
-  const [showAnonKey, setShowAnonKey] = useState(false);
-  const [showSqlHelp, setShowSqlHelp] = useState(false);
-
-  const handleSaveSupabase = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (readOnly) return;
-    const url = supabaseUrlInput.trim();
-    const key = supabaseKeyInput.trim();
-    if (!url || !key) {
-      onNotify('error', 'Informe a URL do projeto e a Anon Key do Supabase.');
-      return;
-    }
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-        throw new Error('Protocolo inválido');
-      }
-    } catch {
-      onNotify('error', 'URL do Supabase inválida. Ex.: https://xyz.supabase.co');
-      return;
-    }
-
-    saveSupabaseConfig(url, key);
-    onSupabaseConfigChanged();
-    onNotify('success', 'Credenciais do Supabase salvas localmente. Conectando...');
-  };
-
-  const handleClearLocalSupabase = () => {
-    if (readOnly) return;
-    clearSupabaseConfig();
-    const nextCfg = getEffectiveSupabaseConfig();
-    setSupabaseUrlInput(nextCfg.url || '');
-    setSupabaseKeyInput(nextCfg.anonKey || '');
-    onSupabaseConfigChanged();
-    onNotify(
-      'info',
-      envConfigured
-        ? 'Configuração local removida; usando variáveis de ambiente.'
-        : 'Configuração local removida; operando em Modo Offline.',
-    );
-  };
 
   const handleFileSelected = async (file: File) => {
     if (readOnly) return;
@@ -246,15 +151,57 @@ export function TabNexoSettings({
     setImportPreview(null);
   };
 
-  // Aniversariantes do mês selecionado
-  const birthdays = useMemo(
+  // Aniversariantes do mês selecionado + ocultação pontual da lista/arte
+  const rawBirthdays = useMemo(
     () => getBirthdaysForMonth(students, selectedMonth, refYear),
     [students, selectedMonth, refYear],
   );
+  const hiddenIdsForMonth = useMemo(
+    () => settings.birthdayArt.hiddenByMonth?.[String(selectedMonth)] ?? [],
+    [settings.birthdayArt.hiddenByMonth, selectedMonth],
+  );
+  const birthdays = useMemo(() => {
+    if (hiddenIdsForMonth.length === 0) return rawBirthdays;
+    const hiddenSet = new Set(hiddenIdsForMonth);
+    return rawBirthdays.filter((entry) => !hiddenSet.has(entry.student.id));
+  }, [rawBirthdays, hiddenIdsForMonth]);
+  const hiddenCountInMonth = rawBirthdays.length - birthdays.length;
+
   const birthdayText = useMemo(
     () => buildBirthdayCopyText(birthdays, selectedMonth),
     [birthdays, selectedMonth],
   );
+
+  const handleHideBirthdayStudent = (studentId: string, studentName: string) => {
+    if (readOnly) return;
+    const monthKey = String(selectedMonth);
+    const currentHidden = settings.birthdayArt.hiddenByMonth ?? {};
+    const existingList = currentHidden[monthKey] ?? [];
+    if (existingList.includes(studentId)) return;
+
+    onUpdateBirthdayArt({
+      hiddenByMonth: {
+        ...currentHidden,
+        [monthKey]: [...existingList, studentId],
+      },
+    });
+    onNotify(
+      'info',
+      `${studentName} removido da lista e da arte de ${MONTH_NAMES_PT[selectedMonth]}.`,
+    );
+  };
+
+  const handleRestoreMonthBirthdays = () => {
+    if (readOnly) return;
+    const monthKey = String(selectedMonth);
+    const nextHidden = { ...(settings.birthdayArt.hiddenByMonth ?? {}) };
+    delete nextHidden[monthKey];
+    onUpdateBirthdayArt({ hiddenByMonth: nextHidden });
+    onNotify(
+      'success',
+      `Lista completa de aniversariantes de ${MONTH_NAMES_PT[selectedMonth]} restaurada.`,
+    );
+  };
 
   const handleCopyBirthdays = async () => {
     const ok = await copyToClipboard(birthdayText);
@@ -551,19 +498,46 @@ export function TabNexoSettings({
           </div>
 
           <div className="flex-1 p-5 space-y-4">
+            {hiddenCountInMonth > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <span className="tabular-nums">
+                  {hiddenCountInMonth} aluno(s) ocultado(s) da lista e da arte deste mês.
+                </span>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={handleRestoreMonthBirthdays}
+                    className="inline-flex items-center gap-1 rounded border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-medium text-amber-900 transition-colors hover:bg-amber-100 whitespace-nowrap"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Restaurar lista do mês</span>
+                  </button>
+                )}
+              </div>
+            )}
+
             {birthdays.length === 0 ? (
               <p className="text-sm text-slate-500">
-                Nenhum aluno ativo faz aniversário em{' '}
-                <strong>{MONTH_NAMES_PT[selectedMonth]}</strong>.
+                {rawBirthdays.length === 0 ? (
+                  <>
+                    Nenhum aluno ativo faz aniversário em{' '}
+                    <strong>{MONTH_NAMES_PT[selectedMonth]}</strong>.
+                  </>
+                ) : (
+                  <>
+                    Todos os aniversariantes de{' '}
+                    <strong>{MONTH_NAMES_PT[selectedMonth]}</strong> foram ocultados da lista.
+                  </>
+                )}
               </p>
             ) : (
               <ul className="max-h-64 overflow-y-auto divide-y divide-slate-100 rounded-md border border-slate-200">
                 {birthdays.map((entry) => (
                   <li
                     key={entry.student.id}
-                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm"
+                    className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm"
                   >
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <span className="font-semibold text-slate-900 tabular-nums">
                         {String(entry.day).padStart(2, '0')}/
                         {String(selectedMonth + 1).padStart(2, '0')}
@@ -573,10 +547,28 @@ export function TabNexoSettings({
                         {entry.student.name}
                       </span>
                     </div>
-                    <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
-                      {entry.student.category}
-                      {entry.turningAge !== null ? ` · ${entry.turningAge} anos` : ''}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
+                        {entry.student.category}
+                        {entry.turningAge !== null ? ` · ${entry.turningAge} anos` : ''}
+                      </span>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleHideBirthdayStudent(
+                              entry.student.id,
+                              entry.student.name,
+                            )
+                          }
+                          title="Remover pontualmente da lista e da arte deste mês"
+                          aria-label={`Remover ${entry.student.name} da lista de aniversariantes`}
+                          className="rounded p-1 text-slate-400 transition-colors hover:bg-red-50 hover:text-[#b91c1c]"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -736,186 +728,6 @@ export function TabNexoSettings({
             ))}
           </div>
         </div>
-      </section>
-
-      {/* 5. CONEXÃO NUVEM / SUPABASE */}
-      <section className="rounded-lg border border-[#e2e8f0] bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
-          <div className="flex items-start gap-2.5">
-            <Cloud className="mt-0.5 h-5 w-5 shrink-0 text-slate-600" />
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                5. Conexão Nuvem / Supabase
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Sincronização em tempo real na tabela <code className="font-mono text-slate-700">secretaria_estado</code> (registro <code className="font-mono text-slate-700">vasco_bangu_oficial</code>), mantendo cache local em <code className="font-mono text-slate-700">localStorage</code>.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs">
-            <span
-              className={`font-medium ${
-                syncStatus === 'synced'
-                  ? 'text-emerald-700'
-                  : syncStatus === 'syncing'
-                    ? 'text-amber-700'
-                    : 'text-red-700'
-              }`}
-            >
-              {syncStatus === 'synced' &&
-                `Conectado (${
-                  effectiveCfg.source === 'env'
-                    ? 'variáveis de ambiente'
-                    : 'configuração local'
-                })${
-                  lastSyncedAt
-                    ? ` · Última sincronização às ${new Date(lastSyncedAt).toLocaleTimeString('pt-BR', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit',
-                      })}`
-                    : ''
-                }`}
-              {syncStatus === 'syncing' && 'Sincronizando com Supabase...'}
-              {syncStatus === 'offline' &&
-                (effectiveCfg.source === 'none'
-                  ? 'Não configurado — operando em Modo Offline'
-                  : 'Modo Offline (falha de conexão ou tabela pendente)')}
-            </span>
-          </div>
-        </div>
-
-        <form onSubmit={handleSaveSupabase} className="p-5 space-y-4">
-          {syncError && (
-            <div className="rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
-              <strong>Detalhe da última tentativa:</strong> {syncError}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-5">
-              <label
-                htmlFor="supabase-url-input"
-                className="block text-xs font-medium text-slate-600"
-              >
-                URL do Projeto Supabase (VITE_SUPABASE_URL)
-              </label>
-              <input
-                id="supabase-url-input"
-                type="url"
-                disabled={readOnly}
-                value={supabaseUrlInput}
-                onChange={(e) => setSupabaseUrlInput(e.target.value)}
-                placeholder="https://seu-projeto.supabase.co"
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:bg-slate-100"
-              />
-            </div>
-
-            <div className="lg:col-span-7">
-              <label
-                htmlFor="supabase-key-input"
-                className="block text-xs font-medium text-slate-600"
-              >
-                Chave Pública Anon (VITE_SUPABASE_ANON_KEY)
-              </label>
-              <div className="mt-1 flex gap-2">
-                <input
-                  id="supabase-key-input"
-                  type={showAnonKey ? 'text' : 'password'}
-                  disabled={readOnly}
-                  value={supabaseKeyInput}
-                  onChange={(e) => setSupabaseKeyInput(e.target.value)}
-                  placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
-                  className="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:bg-slate-100"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowAnonKey((v) => !v)}
-                  aria-label={showAnonKey ? 'Ocultar chave' : 'Mostrar chave'}
-                  className="rounded-md border border-slate-300 bg-white px-2.5 text-slate-600 transition-colors hover:bg-slate-50"
-                >
-                  {showAnonKey ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="submit"
-                disabled={readOnly}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#111827] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
-              >
-                <Save className="h-3.5 w-3.5" />
-                <span>Salvar e Conectar</span>
-              </button>
-
-              {effectiveCfg.source !== 'none' && (
-                <button
-                  type="button"
-                  onClick={onForceSync}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 whitespace-nowrap"
-                >
-                  <RefreshCw className="h-3.5 w-3.5 text-slate-500" />
-                  <span>Sincronizar Agora</span>
-                </button>
-              )}
-
-              {(storedCfg.url || storedCfg.anonKey) && !readOnly && (
-                <button
-                  type="button"
-                  onClick={handleClearLocalSupabase}
-                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-red-300 hover:text-red-700 whitespace-nowrap"
-                >
-                  {envConfigured ? 'Usar Variáveis de Ambiente' : 'Desconectar'}
-                </button>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowSqlHelp((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 transition-colors hover:text-slate-900"
-            >
-              <span>SQL da tabela secretaria_estado</span>
-              {showSqlHelp ? (
-                <ChevronUp className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5" />
-              )}
-            </button>
-          </div>
-
-          {showSqlHelp && (
-            <div className="rounded-md border border-slate-200 bg-[#f8fafc] p-3.5 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-slate-700">
-                  Execute uma única vez no SQL Editor do seu projeto Supabase:
-                </span>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const ok = await copyToClipboard(SUPABASE_SQL_SNIPPET);
-                    if (ok) onNotify('success', 'SQL copiado para a área de transferência.');
-                  }}
-                  className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  <Copy className="h-3 w-3" />
-                  <span>Copiar SQL</span>
-                </button>
-              </div>
-              <pre className="overflow-x-auto rounded border border-slate-200 bg-white p-3 font-mono text-[11px] leading-relaxed text-slate-800">
-                {SUPABASE_SQL_SNIPPET}
-              </pre>
-            </div>
-          )}
-        </form>
       </section>
     </div>
   );

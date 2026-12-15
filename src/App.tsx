@@ -914,8 +914,12 @@ export default function App() {
         onOpenBirthdays={handleOpenBirthdays}
         syncStatus={syncStatus}
         lastSyncedAt={lastSyncedAt}
+        syncError={syncError}
+        onSupabaseConfigChanged={() => setConfigRevision((r) => r + 1)}
+        onForceSync={() => setConfigRevision((r) => r + 1)}
         readOnly={readOnly}
         onToggleReadOnly={handleToggleReadOnly}
+        onNotify={notify}
         tabCounts={tabCounts}
       />
 
@@ -973,11 +977,6 @@ export default function App() {
             students={data.students}
             settings={data.settings}
             readOnly={readOnly}
-            syncStatus={syncStatus}
-            lastSyncedAt={lastSyncedAt}
-            syncError={syncError}
-            onSupabaseConfigChanged={() => setConfigRevision((r) => r + 1)}
-            onForceSync={() => setConfigRevision((r) => r + 1)}
             onConfirmNexoImport={handleConfirmNexoImport}
             onUpdateGroupLink={handleUpdateGroupLink}
             onUpdateTemplate={handleUpdateTemplate}
