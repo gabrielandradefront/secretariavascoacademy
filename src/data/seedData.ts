@@ -4,6 +4,7 @@ import {
   DEFAULT_GENERAL_GROUP_LINK,
   DEFAULT_GROUP_LINKS,
   DEFAULT_TEMPLATES,
+  buildDefaultMessageTemplates,
 } from '../types/academy';
 import { addMonthsIso, calculateCategory, getTodayIso } from '../utils/category';
 
@@ -67,6 +68,7 @@ export function createSeedData(): AcademyData {
         isDemo: true,
       },
     ],
+    staffMembers: [],
     students: [
       {
         id: 'stu_demo_1',
@@ -269,6 +271,7 @@ export function createSeedData(): AcademyData {
       generalGroupLink: DEFAULT_GENERAL_GROUP_LINK,
       groupLinks: { ...DEFAULT_GROUP_LINKS },
       templates: { ...DEFAULT_TEMPLATES },
+      messageTemplates: buildDefaultMessageTemplates(DEFAULT_TEMPLATES),
       birthdayArt: { ...DEFAULT_BIRTHDAY_ART_CONFIG },
     },
   };

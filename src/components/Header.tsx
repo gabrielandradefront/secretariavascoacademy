@@ -61,7 +61,7 @@ const TABS: { id: ActiveTab; label: string; executiveLabel?: string }[] = [
   { id: 'trials', label: 'Experimentais & Matrículas', executiveLabel: 'Experimentais & Alunos' },
   { id: 'uniforms', label: 'Uniformes' },
   { id: 'jerseys', label: 'Camisas & Campeonatos' },
-  { id: 'nexo', label: 'NexoControl & Config.', executiveLabel: 'Radar & Aniversariantes' },
+  { id: 'nexo', label: 'NexoControl & Config.', executiveLabel: 'Aniversariantes' },
 ];
 
 const SUPABASE_SQL_SNIPPET = `CREATE TABLE IF NOT EXISTS public.secretaria_estado (

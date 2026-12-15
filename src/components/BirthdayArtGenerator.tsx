@@ -11,7 +11,7 @@ import {
 import {
   BirthdayArtConfig,
   CATEGORIES,
-  Category,
+  STAFF_BIRTHDAY_GROUP,
 } from '../types/academy';
 import { MONTH_NAMES_PT } from '../utils/category';
 import { BirthdayEntry } from '../utils/templates';
@@ -27,26 +27,27 @@ interface BirthdayArtGeneratorProps {
 
 interface GroupedBirthdays {
   useCategoryHeaders: boolean;
-  groups: { category: Category | 'Geral'; entries: BirthdayEntry[] }[];
+  groups: { category: string; entries: BirthdayEntry[] }[];
 }
 
 function groupBirthdaysByCategory(birthdays: BirthdayEntry[]): GroupedBirthdays {
-  const allHaveCategory = birthdays.every(
-    (b) => b.student.category && CATEGORIES.includes(b.student.category),
+  const knownGroups: string[] = [...CATEGORIES, STAFF_BIRTHDAY_GROUP];
+  const allHaveGroup = birthdays.every(
+    (b) => b.categoryLabel && knownGroups.includes(b.categoryLabel),
   );
 
-  if (!allHaveCategory) {
+  if (!allHaveGroup) {
     return {
       useCategoryHeaders: false,
       groups: birthdays.length > 0 ? [{ category: 'Geral', entries: birthdays }] : [],
     };
   }
 
-  const groups: { category: Category; entries: BirthdayEntry[] }[] = [];
-  for (const cat of CATEGORIES) {
-    const items = birthdays.filter((b) => b.student.category === cat);
+  const groups: { category: string; entries: BirthdayEntry[] }[] = [];
+  for (const grp of knownGroups) {
+    const items = birthdays.filter((b) => b.categoryLabel === grp);
     if (items.length > 0) {
-      groups.push({ category: cat, entries: items });
+      groups.push({ category: grp, entries: items });
     }
   }
 
@@ -235,7 +236,7 @@ function drawDefaultOfficialTemplate(
   ctx.textBaseline = 'middle';
   ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
   ctx.font = '600 18px "Inter", sans-serif';
-  ctx.fillText('VASCO ACADEMY BANGU  ·  PARABÉNS AOS NOSSOS ATLETAS', width / 2, height - 62);
+  ctx.fillText('VASCO ACADEMY BANGU  ·  PARABÉNS AOS ANIVERSARIANTES', width / 2, height - 62);
   ctx.restore();
 }
 
@@ -326,7 +327,7 @@ function drawBirthdayPoster(
     ctx.fillStyle = 'rgba(241, 245, 249, 0.8)';
     ctx.font = '600 28px "Inter", sans-serif';
     ctx.fillText(
-      `Nenhum atleta ativo aniversariante em ${MONTH_NAMES_PT[monthIndex]}.`,
+      `Nenhum aniversariante ativo em ${MONTH_NAMES_PT[monthIndex]}.`,
       targetWidth / 2,
       Math.max(namesStartY + 80, targetHeight * 0.52),
     );
@@ -365,7 +366,7 @@ function drawBirthdayPoster(
   const useTwoColumns = singleColHeight > availableHeight && birthdays.length >= 4;
 
   // Divide grupos (ou lista plana) de forma balanceada em 2 colunas se necessário
-  type ColumnBlock = { category: Category | 'Geral'; entries: BirthdayEntry[] }[];
+  type ColumnBlock = { category: string; entries: BirthdayEntry[] }[];
   let columns: ColumnBlock[] = [grouped.groups];
 
   if (useTwoColumns) {
@@ -463,7 +464,11 @@ function drawBirthdayPoster(
 
       for (const entry of group.entries) {
         const dayStr = `${String(entry.day).padStart(2, '0')}/${monthNum}`;
-        const nameUpper = entry.student.name.toUpperCase();
+        const displayName =
+          entry.isStaff && !grouped.useCategoryHeaders
+            ? `PROF. ${entry.name}`
+            : entry.name;
+        const nameUpper = displayName.toUpperCase();
 
         ctx.save();
         ctx.textAlign = 'left';

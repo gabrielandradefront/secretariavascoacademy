@@ -3,13 +3,15 @@ import {
   AcademyData,
   ActiveTab,
   BirthdayArtConfig,
+  COMMON_TEMPLATE_VARIABLES,
   Category,
+  CustomMessageTemplate,
+  DEFAULT_TEMPLATES,
   DOCUMENT_ITEMS,
   DocumentKey,
   DocumentValidityMap,
   EnrollmentChecklistKey,
   JerseyOrigin,
-  MessageTemplateKey,
   NexoNewStudentDocMode,
   Student,
   TrialClass,
@@ -48,6 +50,7 @@ import {
 import {
   NexoImportPreview,
   applyMergedNexoImport,
+  applyMergedNexoStaffImport,
 } from './utils/nexoImport';
 import { getBirthdaysForMonth } from './utils/templates';
 import { Header } from './components/Header';
@@ -335,6 +338,7 @@ export default function App() {
       data.students,
       new Date().getMonth(),
       getReferenceYear(),
+      data.staffMembers,
     ).length;
 
     return {
@@ -393,6 +397,7 @@ export default function App() {
     setData((prev) => ({
       ...prev,
       students: [],
+      staffMembers: [],
       updatedAt: new Date().toISOString(),
     }));
     notify(
@@ -880,11 +885,13 @@ export default function App() {
     setData((prev) => ({
       ...prev,
       students: applyMergedNexoImport(prev.students, preview, newStudentDocMode),
+      staffMembers: applyMergedNexoStaffImport(prev.staffMembers, preview),
     }));
     const totalImported = preview.toCreate.length + preview.toMerge.length;
+    const totalStaffBirthday = preview.staffToCreate.length + preview.staffToMerge.length;
     notify(
       'success',
-      `Importação concluída: ${totalImported} ativo(s) importado(s)/atualizado(s), ${preview.ignoredStaffCount} professor(es)/equipe ignorado(s) e ${preview.ignoredInactiveCount} desativado(s) excluído(s).`,
+      `Importação concluída: ${totalImported} aluno(s) ativo(s), ${totalStaffBirthday} professor(es)/equipe incluído(s) nos aniversariantes (fora de matrículas) e ${preview.ignoredInactiveCount} desativado(s) excluído(s).`,
     );
   };
 
@@ -913,18 +920,98 @@ export default function App() {
     }));
   };
 
-  const handleUpdateTemplate = (key: MessageTemplateKey, value: string) => {
+  const handleAddMessageTemplate = (title: string, body: string) => {
+    if (guardReadOnly()) return;
+    const newTpl: CustomMessageTemplate = {
+      id: generateId('tpl'),
+      title: title.trim(),
+      body,
+      variables: [...COMMON_TEMPLATE_VARIABLES],
+    };
+    setData((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        messageTemplates: [...prev.settings.messageTemplates, newTpl],
+      },
+    }));
+    notify('success', `Modelo "${newTpl.title}" adicionado.`);
+  };
+
+  const handleUpdateMessageTemplate = (
+    id: string,
+    title: string,
+    body: string,
+  ) => {
+    if (guardReadOnly()) return;
+    setData((prev) => {
+      let nextBuiltInTemplates = prev.settings.templates;
+      const nextList = prev.settings.messageTemplates.map((tpl) => {
+        if (tpl.id !== id) return tpl;
+        if (tpl.builtInKey) {
+          nextBuiltInTemplates = {
+            ...nextBuiltInTemplates,
+            [tpl.builtInKey]: body,
+          };
+        }
+        return {
+          ...tpl,
+          title: title.trim() || tpl.title,
+          body,
+        };
+      });
+
+      return {
+        ...prev,
+        settings: {
+          ...prev.settings,
+          templates: nextBuiltInTemplates,
+          messageTemplates: nextList,
+        },
+      };
+    });
+    notify('success', 'Texto padrão atualizado.');
+  };
+
+  const handleDeleteMessageTemplate = (id: string) => {
     if (guardReadOnly()) return;
     setData((prev) => ({
       ...prev,
       settings: {
         ...prev.settings,
-        templates: {
-          ...prev.settings.templates,
-          [key]: value,
-        },
+        messageTemplates: prev.settings.messageTemplates.filter((t) => t.id !== id),
       },
     }));
+    notify('info', 'Modelo de mensagem excluído.');
+  };
+
+  const handleRestoreBuiltInTemplate = (id: string) => {
+    if (guardReadOnly()) return;
+    setData((prev) => {
+      let nextBuiltInTemplates = prev.settings.templates;
+      const nextList = prev.settings.messageTemplates.map((tpl) => {
+        if (tpl.id !== id || !tpl.builtInKey) return tpl;
+        const defaultBody = DEFAULT_TEMPLATES[tpl.builtInKey];
+        nextBuiltInTemplates = {
+          ...nextBuiltInTemplates,
+          [tpl.builtInKey]: defaultBody,
+        };
+        return {
+          ...tpl,
+          body: defaultBody,
+        };
+      });
+
+      return {
+        ...prev,
+        settings: {
+          ...prev.settings,
+          templates: nextBuiltInTemplates,
+          messageTemplates: nextList,
+        },
+      };
+    });
+    notify('info', 'Texto padrão original restaurado.');
   };
 
   const handleUpdateBirthdayArt = (patch: Partial<BirthdayArtConfig>) => {
@@ -1082,12 +1169,16 @@ export default function App() {
         {activeTab === 'nexo' && (
           <TabNexoSettings
             students={data.students}
+            staffMembers={data.staffMembers}
             settings={data.settings}
             readOnly={readOnly}
             onConfirmNexoImport={handleConfirmNexoImport}
             onUpdateGeneralGroupLink={handleUpdateGeneralGroupLink}
             onUpdateGroupLink={handleUpdateGroupLink}
-            onUpdateTemplate={handleUpdateTemplate}
+            onAddMessageTemplate={handleAddMessageTemplate}
+            onUpdateMessageTemplate={handleUpdateMessageTemplate}
+            onDeleteMessageTemplate={handleDeleteMessageTemplate}
+            onRestoreBuiltInTemplate={handleRestoreBuiltInTemplate}
             onUpdateBirthdayArt={handleUpdateBirthdayArt}
             onNotify={notify}
           />

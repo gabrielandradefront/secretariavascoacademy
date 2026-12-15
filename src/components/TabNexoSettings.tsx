@@ -9,16 +9,22 @@ import {
   CheckCircle2,
   Download,
   X,
+  Plus,
+  Pencil,
+  Trash2,
+  Check,
 } from 'lucide-react';
 import {
   AcademySettings,
   BirthdayArtConfig,
   CATEGORIES,
+  COMMON_TEMPLATE_VARIABLES,
   Category,
+  CustomMessageTemplate,
   DEFAULT_TEMPLATES,
   DOCUMENT_ITEMS,
-  MessageTemplateKey,
   NexoNewStudentDocMode,
+  StaffMember,
   Student,
 } from '../types/academy';
 import {
@@ -37,10 +43,10 @@ import {
   getBirthdaysForMonth,
 } from '../utils/templates';
 import { BirthdayArtGenerator } from './BirthdayArtGenerator';
-import { SubTransitionRadar } from './SubTransitionRadar';
 
 interface TabNexoSettingsProps {
   students: Student[];
+  staffMembers: StaffMember[];
   settings: AcademySettings;
   readOnly: boolean;
   onConfirmNexoImport: (
@@ -49,46 +55,26 @@ interface TabNexoSettingsProps {
   ) => void;
   onUpdateGeneralGroupLink: (url: string) => void;
   onUpdateGroupLink: (category: Category, url: string) => void;
-  onUpdateTemplate: (key: MessageTemplateKey, value: string) => void;
+  onAddMessageTemplate: (title: string, body: string) => void;
+  onUpdateMessageTemplate: (id: string, title: string, body: string) => void;
+  onDeleteMessageTemplate: (id: string) => void;
+  onRestoreBuiltInTemplate: (id: string) => void;
   onUpdateBirthdayArt: (patch: Partial<BirthdayArtConfig>) => void;
   onNotify: (type: 'success' | 'error' | 'info', text: string) => void;
 }
 
-const TEMPLATE_META: {
-  key: MessageTemplateKey;
-  title: string;
-  variables: string[];
-}[] = [
-  {
-    key: 'trialConfirmation',
-    title: 'Confirmação de Aula Experimental',
-    variables: ['{ALUNO}', '{RESPONSAVEL}', '{CATEGORIA}', '{DATA}', '{HORARIO}', '{LINK_GRUPO}'],
-  },
-  {
-    key: 'welcome',
-    title: 'Boas-vindas da Matrícula',
-    variables: ['{ALUNO}', '{RESPONSAVEL}', '{CATEGORIA}', '{LINK_GRUPO}'],
-  },
-  {
-    key: 'uniformArrived',
-    title: 'Aviso de Uniforme Chegou',
-    variables: ['{ALUNO}', '{RESPONSAVEL}', '{CATEGORIA}', '{ITEM}', '{TAMANHO}', '{LINK_GRUPO}'],
-  },
-  {
-    key: 'documentReminder',
-    title: 'Cobrança de Documentos Pendentes',
-    variables: ['{ALUNO}', '{RESPONSAVEL}', '{CATEGORIA}', '{PENDENCIAS}', '{LINK_GRUPO}'],
-  },
-];
-
 export function TabNexoSettings({
   students,
+  staffMembers,
   settings,
   readOnly,
   onConfirmNexoImport,
   onUpdateGeneralGroupLink,
   onUpdateGroupLink,
-  onUpdateTemplate,
+  onAddMessageTemplate,
+  onUpdateMessageTemplate,
+  onDeleteMessageTemplate,
+  onRestoreBuiltInTemplate,
   onUpdateBirthdayArt,
   onNotify,
 }: TabNexoSettingsProps) {
@@ -108,10 +94,19 @@ export function TabNexoSettings({
     importedCount: number;
     createdCount: number;
     mergedCount: number;
-    ignoredStaffCount: number;
+    staffBirthdaysCount: number;
     ignoredInactiveCount: number;
     removedPanelCount: number;
   } | null>(null);
+
+  // Estado CRUD de modelos de mensagem WhatsApp
+  const [showNewTemplateForm, setShowNewTemplateForm] = useState(false);
+  const [newTemplateTitle, setNewTemplateTitle] = useState('');
+  const [newTemplateBody, setNewTemplateBody] = useState('');
+  const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
+  const [editTemplateTitle, setEditTemplateTitle] = useState('');
+  const [editTemplateBody, setEditTemplateBody] = useState('');
+  const [confirmDeleteTemplateId, setConfirmDeleteTemplateId] = useState<string | null>(null);
 
   const handleFileSelected = async (file: File) => {
     if (readOnly) return;
@@ -119,7 +114,7 @@ export function TabNexoSettings({
     setImportError(null);
     setLastImportSummary(null);
     try {
-      const preview = await parseNexoControlFile(file, students);
+      const preview = await parseNexoControlFile(file, students, staffMembers);
       setImportPreview(preview);
     } catch (err) {
       setImportPreview(null);
@@ -147,17 +142,18 @@ export function TabNexoSettings({
       importedCount: importPreview.toCreate.length + importPreview.toMerge.length,
       createdCount: importPreview.toCreate.length,
       mergedCount: importPreview.toMerge.length,
-      ignoredStaffCount: importPreview.ignoredStaffCount,
+      staffBirthdaysCount:
+        importPreview.staffToCreate.length + importPreview.staffToMerge.length,
       ignoredInactiveCount: importPreview.ignoredInactiveCount,
       removedPanelCount: importPreview.toRemove.length,
     });
     setImportPreview(null);
   };
 
-  // Aniversariantes do mês selecionado + ocultação pontual da lista/arte
+  // Aniversariantes do mês selecionado (alunos + comissão técnica) + ocultação pontual da lista/arte
   const rawBirthdays = useMemo(
-    () => getBirthdaysForMonth(students, selectedMonth, refYear),
-    [students, selectedMonth, refYear],
+    () => getBirthdaysForMonth(students, selectedMonth, refYear, staffMembers),
+    [students, staffMembers, selectedMonth, refYear],
   );
   const hiddenIdsForMonth = useMemo(
     () => settings.birthdayArt.hiddenByMonth?.[String(selectedMonth)] ?? [],
@@ -166,7 +162,7 @@ export function TabNexoSettings({
   const birthdays = useMemo(() => {
     if (hiddenIdsForMonth.length === 0) return rawBirthdays;
     const hiddenSet = new Set(hiddenIdsForMonth);
-    return rawBirthdays.filter((entry) => !hiddenSet.has(entry.student.id));
+    return rawBirthdays.filter((entry) => !hiddenSet.has(entry.id));
   }, [rawBirthdays, hiddenIdsForMonth]);
   const hiddenCountInMonth = rawBirthdays.length - birthdays.length;
 
@@ -214,6 +210,47 @@ export function TabNexoSettings({
         `Lista de aniversariantes de ${MONTH_NAMES_PT[selectedMonth]} copiada.`,
       );
     }
+  };
+
+  const appendVariableToText = (current: string, variable: string): string =>
+    `${current}${current.length === 0 || current.endsWith(' ') || current.endsWith('\n') ? '' : ' '}${variable}`;
+
+  const handleCreateTemplateSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (readOnly) return;
+    if (!newTemplateTitle.trim()) {
+      onNotify('error', 'Informe o título do modelo de mensagem.');
+      return;
+    }
+    if (!newTemplateBody.trim()) {
+      onNotify('error', 'Digite o corpo da mensagem.');
+      return;
+    }
+    onAddMessageTemplate(newTemplateTitle, newTemplateBody);
+    setNewTemplateTitle('');
+    setNewTemplateBody('');
+    setShowNewTemplateForm(false);
+  };
+
+  const handleStartEditTemplate = (tpl: CustomMessageTemplate) => {
+    setEditingTemplateId(tpl.id);
+    setEditTemplateTitle(tpl.title);
+    setEditTemplateBody(tpl.body);
+    setConfirmDeleteTemplateId(null);
+  };
+
+  const handleSaveEditTemplate = (id: string) => {
+    if (readOnly) return;
+    if (!editTemplateTitle.trim()) {
+      onNotify('error', 'Informe o título do modelo de mensagem.');
+      return;
+    }
+    if (!editTemplateBody.trim()) {
+      onNotify('error', 'Digite o corpo da mensagem.');
+      return;
+    }
+    onUpdateMessageTemplate(id, editTemplateTitle, editTemplateBody);
+    setEditingTemplateId(null);
   };
 
   return (
@@ -327,7 +364,7 @@ export function TabNexoSettings({
               Arraste a exportação do NexoControl (.csv, .xlsx ou .xls) ou clique para selecionar
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Colunas reconhecidas: Nome · Data de Nascimento · Status · Responsável · WhatsApp · Turmas (professores, equipe e alunos desativados/inativos são filtrados automaticamente)
+              Colunas reconhecidas: Nome · Data de Nascimento · Status · Responsável · WhatsApp · Turmas (professores ativos vão apenas para Aniversariantes; desativados/inativos são excluídos)
             </p>
             <button
               type="button"
@@ -362,7 +399,7 @@ export function TabNexoSettings({
                   {lastImportSummary.importedCount} aluno(s) ativo(s) importado(s)/atualizado(s) (
                   {lastImportSummary.createdCount} novo(s),{' '}
                   {lastImportSummary.mergedCount} atualizado(s)) ·{' '}
-                  {lastImportSummary.ignoredStaffCount} professor(es)/equipe ignorado(s) ·{' '}
+                  {lastImportSummary.staffBirthdaysCount} professor(es)/equipe incluído(s) apenas nos aniversariantes ·{' '}
                   {lastImportSummary.ignoredInactiveCount} desativado(s)/inativo(s) excluído(s)
                   {lastImportSummary.removedPanelCount > 0
                     ? ` (${lastImportSummary.removedPanelCount} removido(s) da lista do painel)`
@@ -388,10 +425,11 @@ export function TabNexoSettings({
                     Pré-visualização: {importPreview.fileName}
                   </div>
                   <div className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                    {importPreview.toCreate.length} ativo(s) novo(s) (
+                    {importPreview.toCreate.length} aluno(s) novo(s) (
                     {newStudentDocMode === 'docs_ok' ? 'Docs OK' : 'Docs Pendentes'}) ·{' '}
-                    {importPreview.toMerge.length} ativo(s) atualizado(s) preservando docs/matrícula ·{' '}
-                    {importPreview.ignoredStaffCount} professor(es)/equipe ignorado(s) ·{' '}
+                    {importPreview.toMerge.length} atualizado(s) preservando docs/matrícula ·{' '}
+                    {importPreview.staffToCreate.length + importPreview.staffToMerge.length}{' '}
+                    professor(es)/equipe nos aniversariantes (fora de matrículas) ·{' '}
                     {importPreview.ignoredInactiveCount} desativado(s) excluído(s)
                     {importPreview.toRemove.length > 0
                       ? ` (${importPreview.toRemove.length} será(ão) removido(s) do painel)`
@@ -428,7 +466,7 @@ export function TabNexoSettings({
                       <th className="px-4 py-2">Nascimento</th>
                       <th className="px-4 py-2">Status</th>
                       <th className="px-4 py-2">WhatsApp</th>
-                      <th className="px-4 py-2">Turmas e Horários</th>
+                      <th className="px-4 py-2">Turmas / Grupo</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -462,6 +500,26 @@ export function TabNexoSettings({
                         <td className="px-4 py-2 text-slate-600">{incoming.classesSchedule || '—'}</td>
                       </tr>
                     ))}
+                    {importPreview.staffToMerge.map(({ incoming }, idx) => (
+                      <tr key={`sm-${idx}`} className="bg-amber-50/40">
+                        <td className="px-4 py-2 font-medium text-amber-800">Aniversariantes</td>
+                        <td className="px-4 py-2 font-medium text-slate-900">{incoming.name}</td>
+                        <td className="px-4 py-2 tabular-nums text-slate-600">{incoming.birthDate || '—'}</td>
+                        <td className="px-4 py-2 text-slate-600">Ativo (Equipe)</td>
+                        <td className="px-4 py-2 text-slate-400">—</td>
+                        <td className="px-4 py-2 text-amber-800">{incoming.roleLabel}</td>
+                      </tr>
+                    ))}
+                    {importPreview.staffToCreate.map((incoming, idx) => (
+                      <tr key={`sc-${idx}`} className="bg-amber-50/40">
+                        <td className="px-4 py-2 font-medium text-amber-800">Aniversariantes</td>
+                        <td className="px-4 py-2 font-medium text-slate-900">{incoming.name}</td>
+                        <td className="px-4 py-2 tabular-nums text-slate-600">{incoming.birthDate || '—'}</td>
+                        <td className="px-4 py-2 text-slate-600">Ativo (Equipe)</td>
+                        <td className="px-4 py-2 text-slate-400">—</td>
+                        <td className="px-4 py-2 text-amber-800">{incoming.roleLabel}</td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -469,15 +527,6 @@ export function TabNexoSettings({
           )}
         </div>
       </section>
-      )}
-
-      {/* No Modo Coordenação, prioriza Radar de Transição de Sub no topo */}
-      {readOnly && (
-        <SubTransitionRadar
-          students={students}
-          sectionTitlePrefix="1. "
-          onNotify={onNotify}
-        />
       )}
 
       {/* 2. ANIVERSARIANTES DO MÊS + ARTE AUTOMÁTICA */}
@@ -489,10 +538,10 @@ export function TabNexoSettings({
               <Cake className="mt-0.5 h-5 w-5 shrink-0 text-[#b91c1c]" />
               <div>
                 <h2 className="text-base font-semibold text-slate-900">
-                  2. Aniversariantes do Mês
+                  {readOnly ? 'Aniversariantes do Mês' : '2. Aniversariantes do Mês'}
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Alunos ativos ordenados por dia, prontos para colar no grupo.
+                  Alunos ativos e comissão técnica ordenados por dia.
                 </p>
               </div>
             </div>
@@ -515,7 +564,7 @@ export function TabNexoSettings({
             {hiddenCountInMonth > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                 <span className="tabular-nums">
-                  {hiddenCountInMonth} aluno(s) ocultado(s) da lista e da arte deste mês.
+                  {hiddenCountInMonth} aniversariante(s) ocultado(s) da lista e da arte deste mês.
                 </span>
                 {!readOnly && (
                   <button
@@ -534,7 +583,7 @@ export function TabNexoSettings({
               <p className="text-sm text-slate-500">
                 {rawBirthdays.length === 0 ? (
                   <>
-                    Nenhum aluno ativo faz aniversário em{' '}
+                    Nenhum aniversariante ativo em{' '}
                     <strong>{MONTH_NAMES_PT[selectedMonth]}</strong>.
                   </>
                 ) : (
@@ -548,7 +597,7 @@ export function TabNexoSettings({
               <ul className="max-h-64 overflow-y-auto divide-y divide-slate-100 rounded-md border border-slate-200">
                 {birthdays.map((entry) => (
                   <li
-                    key={entry.student.id}
+                    key={entry.id}
                     className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm"
                   >
                     <div className="min-w-0 flex-1">
@@ -558,25 +607,28 @@ export function TabNexoSettings({
                       </span>
                       <span className="mx-2 text-slate-300">·</span>
                       <span className="font-medium text-slate-800">
-                        {entry.student.name}
+                        {entry.name}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
-                        {entry.student.category}
-                        {entry.turningAge !== null ? ` · ${entry.turningAge} anos` : ''}
-                      </span>
+                      {entry.isStaff ? (
+                        <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 whitespace-nowrap">
+                          {entry.categoryLabel}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
+                          {entry.categoryLabel}
+                          {entry.turningAge !== null ? ` · ${entry.turningAge} anos` : ''}
+                        </span>
+                      )}
                       {!readOnly && (
                         <button
                           type="button"
                           onClick={() =>
-                            handleHideBirthdayStudent(
-                              entry.student.id,
-                              entry.student.name,
-                            )
+                            handleHideBirthdayStudent(entry.id, entry.name)
                           }
                           title="Remover pontualmente da lista e da arte deste mês"
-                          aria-label={`Remover ${entry.student.name} da lista de aniversariantes`}
+                          aria-label={`Remover ${entry.name} da lista de aniversariantes`}
                           className="rounded p-1 text-slate-400 transition-colors hover:bg-red-50 hover:text-[#b91c1c]"
                         >
                           <X className="h-3.5 w-3.5" />
@@ -622,21 +674,12 @@ export function TabNexoSettings({
         </div>
       </div>
 
-      {/* 3. RADAR DE TRANSIÇÃO DE SUB (modo operacional) */}
-      {!readOnly && (
-        <SubTransitionRadar
-          students={students}
-          sectionTitlePrefix="3. "
-          onNotify={onNotify}
-        />
-      )}
-
-      {/* 4. BIBLIOTECA EDITÁVEL DE LINKS DE GRUPOS E MENSAGENS — oculta no Modo Coordenação */}
+      {/* 3. BIBLIOTECA EDITÁVEL DE LINKS DE GRUPOS E MENSAGENS — oculta no Modo Coordenação */}
       {!readOnly && (
       <section className="rounded-lg border border-[#e2e8f0] bg-white">
         <div className="border-b border-[#e2e8f0] px-5 py-4">
           <h2 className="text-base font-semibold text-slate-900">
-            4. Biblioteca Editável de Links de Grupos & Mensagens Padrão
+            3. Biblioteca Editável de Links de Grupos & Mensagens Padrão
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
             Todas as alterações são salvas automaticamente e aplicadas imediatamente nos botões de cópia das Abas 1 e 2.
@@ -741,73 +784,333 @@ export function TabNexoSettings({
             </div>
           </div>
 
-          {/* Templates de mensagens */}
-          <div className="p-5 lg:col-span-7 space-y-5">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900">
-                Textos Padrão para WhatsApp
-              </h3>
-              <span className="inline-flex items-center gap-1 text-xs text-emerald-700">
-                <Save className="h-3.5 w-3.5" />
-                <span>Salvamento automático</span>
-              </span>
+          {/* Templates de mensagens (CRUD completo) */}
+          <div className="p-5 lg:col-span-7 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Textos Padrão para WhatsApp
+                </h3>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Adicione, edite ou exclua modelos. As variáveis são preenchidas nos envios automáticos.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={readOnly}
+                onClick={() => {
+                  setShowNewTemplateForm((v) => !v);
+                  setEditingTemplateId(null);
+                  setConfirmDeleteTemplateId(null);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#111827] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>+ Novo Texto Padrão</span>
+              </button>
             </div>
 
-            {TEMPLATE_META.map((item) => (
-              <div key={item.key} className="space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label
-                    htmlFor={`tpl-${item.key}`}
-                    className="text-xs font-semibold text-slate-800"
+            {/* Formulário de criação de novo modelo */}
+            {showNewTemplateForm && (
+              <form
+                onSubmit={handleCreateTemplateSubmit}
+                className="rounded-lg border border-slate-300 bg-[#f8fafc] p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-900">
+                    Novo Modelo de Mensagem
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowNewTemplateForm(false)}
+                    className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                    aria-label="Fechar novo modelo"
                   >
-                    {item.title}
-                  </label>
-                  {!readOnly && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onUpdateTemplate(item.key, DEFAULT_TEMPLATES[item.key]);
-                        onNotify('info', `Texto padrão de "${item.title}" restaurado.`);
-                      }}
-                      className="inline-flex items-center gap-1 text-xs text-slate-500 transition-colors hover:text-[#b91c1c]"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                      <span>Restaurar padrão</span>
-                    </button>
-                  )}
+                    <X className="h-3.5 w-3.5" />
+                  </button>
                 </div>
 
-                <textarea
-                  id={`tpl-${item.key}`}
-                  rows={3}
-                  disabled={readOnly}
-                  value={settings.templates[item.key]}
-                  onChange={(e) => onUpdateTemplate(item.key, e.target.value)}
-                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:bg-slate-100"
-                />
+                <div>
+                  <label
+                    htmlFor="new-tpl-title"
+                    className="block text-xs font-medium text-slate-700"
+                  >
+                    Título do Modelo *
+                  </label>
+                  <input
+                    id="new-tpl-title"
+                    type="text"
+                    value={newTemplateTitle}
+                    onChange={(e) => setNewTemplateTitle(e.target.value)}
+                    placeholder="Ex.: Aviso de Chuva / Treino Confirmado"
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="new-tpl-body"
+                    className="block text-xs font-medium text-slate-700"
+                  >
+                    Corpo da Mensagem *
+                  </label>
+                  <textarea
+                    id="new-tpl-body"
+                    rows={3}
+                    value={newTemplateBody}
+                    onChange={(e) => setNewTemplateBody(e.target.value)}
+                    placeholder="Olá, {RESPONSAVEL}! ..."
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                  />
+                </div>
 
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                  <span>Variáveis:</span>
-                  {item.variables.map((v) => (
+                  <span>Inserir variável:</span>
+                  {COMMON_TEMPLATE_VARIABLES.map((v) => (
                     <button
                       key={v}
                       type="button"
-                      disabled={readOnly}
                       onClick={() =>
-                        onUpdateTemplate(
-                          item.key,
-                          `${settings.templates[item.key]}${settings.templates[item.key].endsWith(' ') ? '' : ' '}${v}`,
-                        )
+                        setNewTemplateBody((curr) => appendVariableToText(curr, v))
                       }
-                      className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
-                      title={`Inserir ${v} no final do texto`}
+                      className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100"
+                      title={`Inserir ${v}`}
                     >
                       {v}
                     </button>
                   ))}
                 </div>
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowNewTemplateForm(false);
+                      setNewTemplateTitle('');
+                      setNewTemplateBody('');
+                    }}
+                    className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1.5 rounded-md bg-[#b91c1c] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#991b1b]"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    <span>Salvar Modelo</span>
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Lista de modelos existentes */}
+            {settings.messageTemplates.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-300 bg-[#f8fafc] px-4 py-6 text-center text-xs text-slate-500">
+                Nenhum texto padrão cadastrado. Clique em <strong>+ Novo Texto Padrão</strong> para criar um modelo.
               </div>
-            ))}
+            ) : (
+              <div className="space-y-3">
+                {settings.messageTemplates.map((tpl) => {
+                  const isEditing = editingTemplateId === tpl.id;
+                  const isConfirmingDelete = confirmDeleteTemplateId === tpl.id;
+                  const variables =
+                    tpl.variables && tpl.variables.length > 0
+                      ? tpl.variables
+                      : [...COMMON_TEMPLATE_VARIABLES];
+                  const isModifiedBuiltIn =
+                    Boolean(tpl.builtInKey) &&
+                    tpl.body !== DEFAULT_TEMPLATES[tpl.builtInKey!];
+
+                  return (
+                    <div
+                      key={tpl.id}
+                      className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2.5"
+                    >
+                      {isEditing ? (
+                        <div className="space-y-3">
+                          <div>
+                            <label
+                              htmlFor={`edit-title-${tpl.id}`}
+                              className="block text-[11px] font-semibold text-slate-700"
+                            >
+                              Título do Modelo
+                            </label>
+                            <input
+                              id={`edit-title-${tpl.id}`}
+                              type="text"
+                              value={editTemplateTitle}
+                              onChange={(e) => setEditTemplateTitle(e.target.value)}
+                              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                            />
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor={`edit-body-${tpl.id}`}
+                              className="block text-[11px] font-semibold text-slate-700"
+                            >
+                              Corpo da Mensagem
+                            </label>
+                            <textarea
+                              id={`edit-body-${tpl.id}`}
+                              rows={3}
+                              value={editTemplateBody}
+                              onChange={(e) => setEditTemplateBody(e.target.value)}
+                              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                            <span>Variáveis:</span>
+                            {variables.map((v) => (
+                              <button
+                                key={v}
+                                type="button"
+                                onClick={() =>
+                                  setEditTemplateBody((curr) =>
+                                    appendVariableToText(curr, v),
+                                  )
+                                }
+                                className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100"
+                                title={`Inserir ${v} no final do texto`}
+                              >
+                                {v}
+                              </button>
+                            ))}
+                          </div>
+
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingTemplateId(null)}
+                              className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSaveEditTemplate(tpl.id)}
+                              className="inline-flex items-center gap-1 rounded-md bg-[#b91c1c] px-3 py-1 text-xs font-medium text-white hover:bg-[#991b1b]"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                              <span>Salvar Alterações</span>
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
+                              <span className="text-xs font-semibold text-slate-900">
+                                {tpl.title}
+                              </span>
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                                  tpl.builtInKey
+                                    ? 'bg-slate-100 text-slate-600'
+                                    : 'bg-red-50 text-[#b91c1c]'
+                                }`}
+                              >
+                                {tpl.builtInKey ? 'Integrado' : 'Personalizado'}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              {isModifiedBuiltIn && (
+                                <button
+                                  type="button"
+                                  onClick={() => onRestoreBuiltInTemplate(tpl.id)}
+                                  title="Restaurar texto original"
+                                  className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+                                >
+                                  <RotateCcw className="h-3 w-3" />
+                                  <span className="hidden sm:inline">Restaurar</span>
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const ok = await copyToClipboard(tpl.body);
+                                  if (ok) {
+                                    onNotify('success', `Modelo "${tpl.title}" copiado.`);
+                                  }
+                                }}
+                                title="Copiar texto do modelo"
+                                className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                              >
+                                <Copy className="h-3 w-3 text-slate-500" />
+                                <span>Copiar</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditTemplate(tpl)}
+                                title="Editar modelo"
+                                aria-label={`Editar modelo ${tpl.title}`}
+                                className="rounded p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+
+                              {!isConfirmingDelete ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteTemplateId(tpl.id)}
+                                  title="Excluir modelo"
+                                  aria-label={`Excluir modelo ${tpl.title}`}
+                                  className="rounded p-1.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-[#b91c1c]"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              ) : (
+                                <div className="flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onDeleteMessageTemplate(tpl.id);
+                                      setConfirmDeleteTemplateId(null);
+                                    }}
+                                    className="text-[11px] font-semibold text-red-700 hover:underline"
+                                  >
+                                    Excluir
+                                  </button>
+                                  <span className="text-red-300">·</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteTemplateId(null)}
+                                    className="text-[11px] font-medium text-slate-600 hover:underline"
+                                  >
+                                    Cancelar
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="whitespace-pre-wrap rounded-md border border-slate-100 bg-[#f8fafc] px-3 py-2 text-xs leading-relaxed text-slate-700">
+                            {tpl.body}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+                            <span>Variáveis:</span>
+                            {variables.map((v) => (
+                              <code
+                                key={v}
+                                className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600"
+                              >
+                                {v}
+                              </code>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </section>

@@ -1,4 +1,6 @@
 import {
+  STAFF_BIRTHDAY_GROUP,
+  StaffMember,
   Student,
   UniformOrder,
 } from '../types/academy';
@@ -158,7 +160,10 @@ export function buildThursdaySupplierText(orders: UniformOrder[]): string {
 }
 
 export interface BirthdayEntry {
-  student: Student;
+  id: string;
+  name: string;
+  categoryLabel: string;
+  isStaff: boolean;
   day: number;
   turningAge: number | null;
 }
@@ -167,6 +172,7 @@ export function getBirthdaysForMonth(
   students: Student[],
   monthIndex: number,
   refYear: number,
+  staffMembers: StaffMember[] = [],
 ): BirthdayEntry[] {
   const entries: BirthdayEntry[] = [];
 
@@ -177,13 +183,31 @@ export function getBirthdaysForMonth(
 
     const birthYear = getBirthYear(student.birthDate);
     entries.push({
-      student,
+      id: student.id,
+      name: student.name,
+      categoryLabel: student.category,
+      isStaff: false,
       day: md.day,
       turningAge: birthYear ? refYear - birthYear : null,
     });
   }
 
-  return entries.sort((a, b) => a.day - b.day || a.student.name.localeCompare(b.student.name));
+  for (const staff of staffMembers) {
+    if (staff.nexoStatus !== 'Ativo') continue;
+    const md = getBirthMonthAndDay(staff.birthDate);
+    if (!md || md.month !== monthIndex) continue;
+
+    entries.push({
+      id: staff.id,
+      name: staff.name,
+      categoryLabel: staff.roleLabel || STAFF_BIRTHDAY_GROUP,
+      isStaff: true,
+      day: md.day,
+      turningAge: null,
+    });
+  }
+
+  return entries.sort((a, b) => a.day - b.day || a.name.localeCompare(b.name));
 }
 
 export function buildBirthdayCopyText(
@@ -194,7 +218,7 @@ export function buildBirthdayCopyText(
   const monthNum = String(monthIndex + 1).padStart(2, '0');
 
   if (entries.length === 0) {
-    return `Aniversariantes de ${monthName} — Vasco Academy Bangu\nNenhum aluno ativo faz aniversário neste mês.`;
+    return `Aniversariantes de ${monthName} — Vasco Academy Bangu\nNenhum aniversariante ativo neste mês.`;
   }
 
   const lines = [
@@ -202,11 +226,12 @@ export function buildBirthdayCopyText(
     '',
     ...entries.map((entry) => {
       const dayStr = String(entry.day).padStart(2, '0');
-      const ageStr = entry.turningAge !== null ? ` (${entry.turningAge} anos)` : '';
-      return `• ${dayStr}/${monthNum} — ${entry.student.name} (${entry.student.category})${ageStr}`;
+      const ageStr =
+        !entry.isStaff && entry.turningAge !== null ? ` (${entry.turningAge} anos)` : '';
+      return `• ${dayStr}/${monthNum} — ${entry.name} (${entry.categoryLabel})${ageStr}`;
     }),
     '',
-    'Parabéns aos nossos atletas! 💢⚽',
+    'Parabéns aos nossos atletas e equipe! 💢⚽',
   ];
 
   return lines.join('\n');

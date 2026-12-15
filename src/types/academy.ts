@@ -210,6 +210,18 @@ export interface DeskNote {
   isDemo?: boolean;
 }
 
+export interface StaffMember {
+  id: string;
+  name: string;
+  birthDate: string; // YYYY-MM-DD
+  roleLabel: string;
+  nexoStatus: NexoStudentStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const STAFF_BIRTHDAY_GROUP = 'Comissão Técnica / Professores';
+
 export type MessageTemplateKey =
   | 'welcome'
   | 'trialConfirmation'
@@ -221,6 +233,14 @@ export interface MessageTemplates {
   trialConfirmation: string;
   uniformArrived: string;
   documentReminder: string;
+}
+
+export interface CustomMessageTemplate {
+  id: string;
+  title: string;
+  body: string;
+  builtInKey?: MessageTemplateKey;
+  variables?: string[];
 }
 
 export interface BirthdayArtConfig {
@@ -236,6 +256,7 @@ export interface AcademySettings {
   generalGroupLink: string;
   groupLinks: Record<Category, string>;
   templates: MessageTemplates;
+  messageTemplates: CustomMessageTemplate[];
   birthdayArt: BirthdayArtConfig;
 }
 
@@ -244,6 +265,7 @@ export interface AcademyData {
   updatedAt: string;
   trials: TrialClass[];
   students: Student[];
+  staffMembers: StaffMember[];
   uniformOrders: UniformOrder[];
   deskNotes: DeskNote[];
   settings: AcademySettings;
@@ -281,6 +303,53 @@ export const DEFAULT_TEMPLATES: MessageTemplates = {
   documentReminder:
     'Olá, {RESPONSAVEL}! Tudo bem? Para manter a pasta de {ALUNO} ({CATEGORIA}) regularizada e liberada para competições na Vasco Academy Bangu, ainda precisamos dos seguintes documentos pendentes:\n{PENDENCIAS}\nPode enviar foto legível por aqui ou entregar presencialmente na secretaria. Obrigado!',
 };
+
+export const COMMON_TEMPLATE_VARIABLES = [
+  '{ALUNO}',
+  '{RESPONSAVEL}',
+  '{CATEGORIA}',
+  '{PENDENCIAS}',
+  '{LINK_GRUPO}',
+] as const;
+
+export const BUILT_IN_TEMPLATE_DEFINITIONS: {
+  key: MessageTemplateKey;
+  title: string;
+  variables: string[];
+}[] = [
+  {
+    key: 'trialConfirmation',
+    title: 'Confirmação de Aula Experimental',
+    variables: ['{ALUNO}', '{RESPONSAVEL}', '{CATEGORIA}', '{DATA}', '{HORARIO}', '{LINK_GRUPO}'],
+  },
+  {
+    key: 'welcome',
+    title: 'Boas-vindas da Matrícula',
+    variables: ['{ALUNO}', '{RESPONSAVEL}', '{CATEGORIA}', '{LINK_GRUPO}'],
+  },
+  {
+    key: 'uniformArrived',
+    title: 'Aviso de Uniforme Chegou',
+    variables: ['{ALUNO}', '{RESPONSAVEL}', '{CATEGORIA}', '{ITEM}', '{TAMANHO}', '{LINK_GRUPO}'],
+  },
+  {
+    key: 'documentReminder',
+    title: 'Cobrança de Documentos Pendentes',
+    variables: ['{ALUNO}', '{RESPONSAVEL}', '{CATEGORIA}', '{PENDENCIAS}', '{LINK_GRUPO}'],
+  },
+];
+
+export function buildDefaultMessageTemplates(
+  source: MessageTemplates = DEFAULT_TEMPLATES,
+): CustomMessageTemplate[] {
+  return BUILT_IN_TEMPLATE_DEFINITIONS.map((def) => ({
+    id: `tpl_${def.key}`,
+    title: def.title,
+    body: source[def.key] ?? DEFAULT_TEMPLATES[def.key],
+    builtInKey: def.key,
+    variables: def.variables,
+  }));
+}
 
 export const DEFAULT_BIRTHDAY_ART_CONFIG: BirthdayArtConfig = {
   backgroundDataUrl: null,

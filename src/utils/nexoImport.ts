@@ -4,6 +4,8 @@ import {
   Category,
   NexoNewStudentDocMode,
   NexoStudentStatus,
+  STAFF_BIRTHDAY_GROUP,
+  StaffMember,
   Student,
   createAllDocumentsCompleted,
   createEmptyChecklist,
@@ -22,6 +24,12 @@ export interface ParsedNexoRow {
   classesSchedule: string;
 }
 
+export interface ParsedNexoStaffRow {
+  name: string;
+  birthDate: string; // YYYY-MM-DD
+  roleLabel: string;
+}
+
 export interface NexoImportPreview {
   fileName: string;
   totalRowsRead: number;
@@ -29,6 +37,10 @@ export interface NexoImportPreview {
   toCreate: ParsedNexoRow[];
   toMerge: { incoming: ParsedNexoRow; existing: Student }[];
   toRemove: { incomingName: string; rawStatus: string; existing: Student }[];
+  activeStaffRows: ParsedNexoStaffRow[];
+  staffToCreate: ParsedNexoStaffRow[];
+  staffToMerge: { incoming: ParsedNexoStaffRow; existing: StaffMember }[];
+  staffToRemove: { incomingName: string; rawStatus: string; existing: StaffMember }[];
   invalidCount: number;
   ignoredStaffCount: number;
   ignoredInactiveCount: number;
@@ -294,9 +306,29 @@ function findMatchingStudent(
   );
 }
 
+function findMatchingStaff(
+  existingStaff: StaffMember[],
+  name: string,
+  birthDate: string,
+): StaffMember | undefined {
+  const normName = normalizePersonName(name);
+  const exactMatch = birthDate
+    ? existingStaff.find(
+        (st) =>
+          normalizePersonName(st.name) === normName &&
+          st.birthDate === birthDate,
+      )
+    : undefined;
+  return (
+    exactMatch ??
+    existingStaff.find((st) => normalizePersonName(st.name) === normName)
+  );
+}
+
 export async function parseNexoControlFile(
   file: File,
   existingStudents: Student[],
+  existingStaff: StaffMember[] = [],
 ): Promise<NexoImportPreview> {
   const lowerName = file.name.toLowerCase();
   let matrix: unknown[][] = [];
@@ -386,32 +418,62 @@ export async function parseNexoControlFile(
   }
 
   const validRows: ParsedNexoRow[] = [];
+  const activeStaffRows: ParsedNexoStaffRow[] = [];
   const toRemove: { incomingName: string; rawStatus: string; existing: Student }[] = [];
+  const staffToRemove: { incomingName: string; rawStatus: string; existing: StaffMember }[] = [];
   const removalSeenIds = new Set<string>();
+  const staffRemovalSeenIds = new Set<string>();
   let invalidCount = 0;
   let ignoredStaffCount = 0;
   let ignoredInactiveCount = 0;
 
   for (const row of dataRows) {
-    // 1. Filtrar e ignorar professores / equipe verificando todas as colunas da linha
+    const name = String(row[nameIdx] ?? '').trim();
+    const birthDate = birthIdx !== -1 ? parseNexoDate(row[birthIdx]) : '';
+    const inactiveMatch = findInactiveTermInRow(row);
+    const parsedStatus = statusIdx !== -1 ? parseNexoStatus(row[statusIdx]) : 'Ativo';
+    const isInactive = inactiveMatch !== null || parsedStatus !== 'Ativo';
+
+    // 1. Professores / equipe: nunca entram em Matrículas/Docs, mas os ativos são capturados para Aniversariantes
     if (isStaffRow(row)) {
+      if (!name) {
+        invalidCount++;
+        continue;
+      }
+
       ignoredStaffCount++;
+
+      if (isInactive) {
+        ignoredInactiveCount++;
+        const existingStaffMatch = findMatchingStaff(existingStaff, name, birthDate);
+        if (existingStaffMatch && !staffRemovalSeenIds.has(existingStaffMatch.id)) {
+          staffRemovalSeenIds.add(existingStaffMatch.id);
+          staffToRemove.push({
+            incomingName: name,
+            rawStatus:
+              (statusIdx !== -1 ? String(row[statusIdx] ?? '').trim() : '') ||
+              inactiveMatch ||
+              parsedStatus,
+            existing: existingStaffMatch,
+          });
+        }
+        continue;
+      }
+
+      activeStaffRows.push({
+        name,
+        birthDate,
+        roleLabel: STAFF_BIRTHDAY_GROUP,
+      });
       continue;
     }
 
-    const name = String(row[nameIdx] ?? '').trim();
     if (!name) {
       invalidCount++;
       continue;
     }
 
-    const birthDate = birthIdx !== -1 ? parseNexoDate(row[birthIdx]) : '';
-
     // 2. Filtrar alunos desativados / inativos / cancelados / trancados / bloqueados / suspensos
-    const inactiveMatch = findInactiveTermInRow(row);
-    const parsedStatus = statusIdx !== -1 ? parseNexoStatus(row[statusIdx]) : 'Ativo';
-    const isInactive = inactiveMatch !== null || parsedStatus !== 'Ativo';
-
     if (isInactive) {
       ignoredInactiveCount++;
       // Sincronização de desativados: se já estava no painel, marca para exclusão automática
@@ -464,6 +526,18 @@ export async function parseNexoControlFile(
     }
   }
 
+  const staffToCreate: ParsedNexoStaffRow[] = [];
+  const staffToMerge: { incoming: ParsedNexoStaffRow; existing: StaffMember }[] = [];
+
+  for (const incomingStaff of activeStaffRows) {
+    const match = findMatchingStaff(existingStaff, incomingStaff.name, incomingStaff.birthDate);
+    if (match && !staffRemovalSeenIds.has(match.id)) {
+      staffToMerge.push({ incoming: incomingStaff, existing: match });
+    } else if (!match) {
+      staffToCreate.push(incomingStaff);
+    }
+  }
+
   const detectedColumns = [
     nameIdx !== -1 ? `Nome (${headers[nameIdx]})` : null,
     birthIdx !== -1 ? `Nascimento (${headers[birthIdx]})` : null,
@@ -481,6 +555,10 @@ export async function parseNexoControlFile(
     toCreate,
     toMerge,
     toRemove,
+    activeStaffRows,
+    staffToCreate,
+    staffToMerge,
+    staffToRemove,
     invalidCount,
     ignoredStaffCount,
     ignoredInactiveCount,
@@ -570,6 +648,43 @@ export function applyMergedNexoImport(
   return updatedList;
 }
 
+export function applyMergedNexoStaffImport(
+  existingStaff: StaffMember[],
+  preview: NexoImportPreview,
+): StaffMember[] {
+  const now = new Date().toISOString();
+  const removeIds = new Set(preview.staffToRemove.map((r) => r.existing.id));
+  const updatedList = existingStaff.filter((s) => !removeIds.has(s.id));
+
+  for (const { incoming, existing } of preview.staffToMerge) {
+    const idx = updatedList.findIndex((s) => s.id === existing.id);
+    if (idx === -1) continue;
+    const current = updatedList[idx];
+    updatedList[idx] = {
+      ...current,
+      name: incoming.name,
+      birthDate: incoming.birthDate || current.birthDate,
+      roleLabel: incoming.roleLabel || STAFF_BIRTHDAY_GROUP,
+      nexoStatus: 'Ativo',
+      updatedAt: now,
+    };
+  }
+
+  for (const incoming of preview.staffToCreate) {
+    updatedList.push({
+      id: generateId('stf'),
+      name: incoming.name,
+      birthDate: incoming.birthDate,
+      roleLabel: incoming.roleLabel || STAFF_BIRTHDAY_GROUP,
+      nexoStatus: 'Ativo',
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  return updatedList;
+}
+
 export function downloadSampleNexoCsv(): void {
   const now = new Date();
   const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
@@ -578,6 +693,7 @@ export function downloadSampleNexoCsv(): void {
     `Bernardo Costa Lima;14/${currentMonth}/2015;Ativo;(21) 99812-3401;Ter/Qui 17h30 - Sub 11`,
     'Enzo Gabriel Ferreira;22/04/2017;Ativo;(21) 99744-8820;Seg/Qua 18h30 - Sub 09',
     'Caio Henrique Oliveira;09/08/2013;Ativo;(21) 99610-5519;Ter/Qui 19h00 - Sub 13',
+    `Prof. Ricardo Almeida;19/${currentMonth}/1988;Ativo;;Professor - Comissão Técnica`,
   ].join('\n');
 
   const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
