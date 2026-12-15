@@ -225,7 +225,8 @@ export function TabJerseysChampionship({
           </div>
         </div>
 
-        {/* Formulário de atribuição com validação instantânea */}
+        {/* Formulário de atribuição com validação instantânea (oculto no Modo Coordenação) */}
+        {!readOnly && (
         <form
           onSubmit={handleAssignSubmit}
           className="border-b border-[#e2e8f0] bg-[#f8fafc] px-5 py-4 space-y-3"
@@ -325,6 +326,7 @@ export function TabJerseysChampionship({
           )}
           </fieldset>
         </form>
+        )}
 
         {/* Grade de números atribuídos na categoria */}
         <div className="p-5">
@@ -498,20 +500,31 @@ export function TabJerseysChampionship({
                     </td>
 
                     <td className="px-4 py-3.5">
-                      <button
-                        type="button"
-                        disabled={readOnly}
-                        onClick={() =>
-                          onToggleChampionshipField(student.id, 'uniformUpdated')
-                        }
-                        className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-70 whitespace-nowrap ${
-                          evalResult.uniformOk
-                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                            : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'
-                        }`}
-                      >
-                        {evalResult.uniformOk ? 'Sim' : 'Não'}
-                      </button>
+                      {readOnly ? (
+                        <span
+                          className={`inline-block rounded-md border px-2.5 py-1 text-xs font-medium whitespace-nowrap ${
+                            evalResult.uniformOk
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                              : 'border-slate-200 bg-slate-50 text-slate-600'
+                          }`}
+                        >
+                          {evalResult.uniformOk ? 'Sim' : 'Não'}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onToggleChampionshipField(student.id, 'uniformUpdated')
+                          }
+                          className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                            evalResult.uniformOk
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                              : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'
+                          }`}
+                        >
+                          {evalResult.uniformOk ? 'Sim' : 'Não'}
+                        </button>
+                      )}
                     </td>
 
                     <td className="px-4 py-3.5 whitespace-nowrap">
@@ -557,20 +570,31 @@ export function TabJerseysChampionship({
                     </td>
 
                     <td className="px-4 py-3.5">
-                      <button
-                        type="button"
-                        disabled={readOnly}
-                        onClick={() =>
-                          onToggleChampionshipField(student.id, 'registeredOnSite')
-                        }
-                        className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-70 whitespace-nowrap ${
-                          evalResult.siteOk
-                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                            : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'
-                        }`}
-                      >
-                        {evalResult.siteOk ? 'Inscrito' : 'Pendente'}
-                      </button>
+                      {readOnly ? (
+                        <span
+                          className={`inline-block rounded-md border px-2.5 py-1 text-xs font-medium whitespace-nowrap ${
+                            evalResult.siteOk
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                              : 'border-slate-200 bg-slate-50 text-slate-600'
+                          }`}
+                        >
+                          {evalResult.siteOk ? 'Inscrito' : 'Pendente'}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onToggleChampionshipField(student.id, 'registeredOnSite')
+                          }
+                          className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                            evalResult.siteOk
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                              : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'
+                          }`}
+                        >
+                          {evalResult.siteOk ? 'Inscrito' : 'Pendente'}
+                        </button>
+                      )}
                     </td>
 
                     <td className="px-5 py-3.5">

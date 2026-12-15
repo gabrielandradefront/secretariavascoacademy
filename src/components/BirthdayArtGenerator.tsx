@@ -717,9 +717,15 @@ export function BirthdayArtGenerator({
       </div>
 
       <div className="flex-1 p-5 space-y-4">
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-12 sm:items-start">
+        <div
+          className={
+            readOnly
+              ? 'mx-auto max-w-md'
+              : 'grid grid-cols-1 gap-5 sm:grid-cols-12 sm:items-start'
+          }
+        >
           {/* Prévia visual da arte */}
-          <div className="sm:col-span-7">
+          <div className={readOnly ? '' : 'sm:col-span-7'}>
             <div className="overflow-hidden rounded-md border border-slate-200 bg-[#0b0f19] shadow-sm">
               <canvas
                 ref={previewCanvasRef}
@@ -729,7 +735,8 @@ export function BirthdayArtGenerator({
             </div>
           </div>
 
-          {/* Troca de arte base + ajustes finos */}
+          {/* Troca de arte base + ajustes finos (ocultos no Modo Coordenação) */}
+          {!readOnly && (
           <div className="space-y-4 sm:col-span-5">
             <div className="rounded-md border border-slate-200 bg-[#f8fafc] p-3.5 space-y-2.5">
               <div className="text-xs font-semibold text-slate-800">
@@ -885,6 +892,7 @@ export function BirthdayArtGenerator({
               </div>
             </div>
           </div>
+          )}
         </div>
       </div>
     </section>

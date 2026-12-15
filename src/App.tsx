@@ -56,6 +56,7 @@ import { TabUniforms } from './components/TabUniforms';
 import { TabJerseysChampionship } from './components/TabJerseysChampionship';
 import { TabNexoSettings } from './components/TabNexoSettings';
 import { DeskNotesDrawer } from './components/DeskNotesDrawer';
+import { ExecutiveKpis } from './components/ExecutiveKpis';
 import { Toast, ToastMessage } from './components/Toast';
 
 export default function App() {
@@ -1021,6 +1022,14 @@ export default function App() {
       />
 
       <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
+        {readOnly && (
+          <ExecutiveKpis
+            students={data.students}
+            trials={data.trials}
+            uniformOrders={data.uniformOrders}
+          />
+        )}
+
         {activeTab === 'trials' && (
           <TabTrialsEnrollments
             trials={data.trials}
@@ -1085,14 +1094,16 @@ export default function App() {
         )}
       </main>
 
-      <DeskNotesDrawer
-        notes={data.deskNotes}
-        readOnly={readOnly}
-        onAddNote={handleAddNote}
-        onToggleNote={handleToggleNote}
-        onDeleteNote={handleDeleteNote}
-        onClearDone={handleClearDoneNotes}
-      />
+      {!readOnly && (
+        <DeskNotesDrawer
+          notes={data.deskNotes}
+          readOnly={readOnly}
+          onAddNote={handleAddNote}
+          onToggleNote={handleToggleNote}
+          onDeleteNote={handleDeleteNote}
+          onClearDone={handleClearDoneNotes}
+        />
+      )}
 
       <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>

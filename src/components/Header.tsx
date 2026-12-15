@@ -57,11 +57,11 @@ interface HeaderProps {
   };
 }
 
-const TABS: { id: ActiveTab; label: string }[] = [
-  { id: 'trials', label: 'Experimentais & Matrículas' },
+const TABS: { id: ActiveTab; label: string; executiveLabel?: string }[] = [
+  { id: 'trials', label: 'Experimentais & Matrículas', executiveLabel: 'Experimentais & Alunos' },
   { id: 'uniforms', label: 'Uniformes' },
   { id: 'jerseys', label: 'Camisas & Campeonatos' },
-  { id: 'nexo', label: 'NexoControl & Config.' },
+  { id: 'nexo', label: 'NexoControl & Config.', executiveLabel: 'Radar & Aniversariantes' },
 ];
 
 const SUPABASE_SQL_SNIPPET = `CREATE TABLE IF NOT EXISTS public.secretaria_estado (
@@ -334,7 +334,9 @@ export function Header({
                       : 'text-slate-300 hover:bg-white/5 hover:text-white'
                   }`}
                 >
-                  <span>{tab.label}</span>
+                  <span>
+                    {readOnly && tab.executiveLabel ? tab.executiveLabel : tab.label}
+                  </span>
                   {count !== null && (
                     <span
                       className={`text-xs tabular-nums ${
@@ -381,7 +383,9 @@ export function Header({
                     Configurações do Painel
                   </h2>
                   <p className="text-[11px] text-slate-300">
-                    Controle de acesso, backup JSON, limpeza da base e conexão Supabase
+                    {readOnly
+                      ? 'Visualização executiva da coordenação e exportação de backup'
+                      : 'Controle de acesso, backup JSON, limpeza da base e conexão Supabase'}
                   </p>
                 </div>
               </div>
@@ -444,88 +448,89 @@ export function Header({
                       onExportBackup();
                       setSettingsModalOpen(false);
                     }}
-                    className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
+                    className={`flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 ${
+                      readOnly ? 'sm:col-span-2' : ''
+                    }`}
                   >
                     <Download className="h-4 w-4 text-slate-500 shrink-0" />
                     <span>Exportar .JSON (Backup completo)</span>
                   </button>
 
-                  {/* 3. Restaurar .JSON */}
-                  <button
-                    type="button"
-                    disabled={readOnly}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    <Upload className="h-4 w-4 text-slate-500 shrink-0" />
-                    <span>Restaurar .JSON</span>
-                  </button>
+                  {/* Opções operacionais e destrutivas ocultas no Modo Coordenação */}
+                  {!readOnly && (
+                    <>
+                      {/* 3. Restaurar .JSON */}
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
+                      >
+                        <Upload className="h-4 w-4 text-slate-500 shrink-0" />
+                        <span>Restaurar .JSON</span>
+                      </button>
 
-                  {/* Limpar Dados de Exemplo (se houver) */}
-                  {hasDemoData && !confirmClearDemo && (
-                    <button
-                      type="button"
-                      disabled={readOnly}
-                      onClick={() => setConfirmClearDemo(true)}
-                      className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 sm:col-span-2"
-                    >
-                      <Trash2 className="h-4 w-4 text-slate-500 shrink-0" />
-                      <span>Limpar Dados de Exemplo</span>
-                    </button>
-                  )}
-
-                  {hasDemoData && confirmClearDemo && !readOnly && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs sm:col-span-2">
-                      <span className="font-medium text-slate-700">
-                        Remover registros fictícios iniciais?
-                      </span>
-                      <div className="flex items-center gap-2">
+                      {/* Limpar Dados de Exemplo (se houver) */}
+                      {hasDemoData && !confirmClearDemo && (
                         <button
                           type="button"
-                          onClick={() => {
-                            onClearDemoData();
-                            setConfirmClearDemo(false);
-                            setSettingsModalOpen(false);
-                          }}
-                          className="rounded bg-[#b91c1c] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#991b1b]"
+                          onClick={() => setConfirmClearDemo(true)}
+                          className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 sm:col-span-2"
                         >
-                          Confirmar
+                          <Trash2 className="h-4 w-4 text-slate-500 shrink-0" />
+                          <span>Limpar Dados de Exemplo</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmClearDemo(false)}
-                          className="rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100"
-                        >
-                          Cancelar
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                      )}
 
-                  {/* 4. Zerar Base de Alunos */}
-                  <button
-                    type="button"
-                    disabled={readOnly}
-                    onClick={handleResetBaseClick}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-left text-xs font-semibold text-red-700 transition-colors hover:border-red-300 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-45 sm:col-span-2"
-                    title={
-                      readOnly
-                        ? 'Desative o Modo Coordenação para zerar a base'
-                        : 'Limpa alunos, matrículas e aniversariantes mantendo configurações e arte base'
-                    }
-                  >
-                    <span className="flex items-center gap-2">
-                      <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
-                      <span>Zerar Base de Alunos</span>
-                    </span>
-                    <span className="text-[11px] font-normal text-red-600 tabular-nums">
-                      {studentsCount} aluno(s) cadastrado(s)
-                    </span>
-                  </button>
+                      {hasDemoData && confirmClearDemo && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs sm:col-span-2">
+                          <span className="font-medium text-slate-700">
+                            Remover registros fictícios iniciais?
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onClearDemoData();
+                                setConfirmClearDemo(false);
+                                setSettingsModalOpen(false);
+                              }}
+                              className="rounded bg-[#b91c1c] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#991b1b]"
+                            >
+                              Confirmar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmClearDemo(false)}
+                              className="rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100"
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 4. Zerar Base de Alunos */}
+                      <button
+                        type="button"
+                        onClick={handleResetBaseClick}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-left text-xs font-semibold text-red-700 transition-colors hover:border-red-300 hover:bg-red-100 sm:col-span-2"
+                        title="Limpa alunos, matrículas e aniversariantes mantendo configurações e arte base"
+                      >
+                        <span className="flex items-center gap-2">
+                          <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
+                          <span>Zerar Base de Alunos</span>
+                        </span>
+                        <span className="text-[11px] font-normal text-red-600 tabular-nums">
+                          {studentsCount} aluno(s) cadastrado(s)
+                        </span>
+                      </button>
+                    </>
+                  )}
                 </div>
               </section>
 
-              {/* Seção 2: Conexão Nuvem / Supabase (movida da Aba 4) */}
+              {/* Seção 2: Conexão Nuvem / Supabase (oculta no Modo Coordenação) */}
+              {!readOnly && (
               <section className="rounded-lg border border-[#e2e8f0] bg-white">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-4 py-3.5">
                   <div className="flex items-start gap-2.5">
@@ -705,6 +710,7 @@ export function Header({
                   )}
                 </form>
               </section>
+              )}
             </div>
           </div>
 
@@ -718,23 +724,23 @@ export function Header({
         </div>
       )}
 
-      {/* Faixa de aviso quando Modo Coordenação (Somente Leitura) está ativo */}
+      {/* Faixa de aviso quando Modo Coordenação (Visão Executiva) está ativo */}
       {readOnly && (
         <div className="border-b border-amber-200 bg-amber-50">
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-amber-950 sm:px-6 lg:px-8">
             <div className="flex items-center gap-2">
               <Lock className="h-3.5 w-3.5 shrink-0 text-amber-700" />
               <span>
-                <strong className="font-semibold">Modo Coordenação (Somente Leitura) ativo:</strong>{' '}
-                consultas, filtros e cópias de listas estão liberados; criações, alterações e exclusões estão bloqueadas.
+                <strong className="font-semibold">Modo Coordenação — Visualização Executiva:</strong>{' '}
+                painel simplificado em somente leitura para acompanhamento gerencial.
               </span>
             </div>
             <button
               type="button"
               onClick={onToggleReadOnly}
-              className="rounded border border-amber-300 bg-white px-2.5 py-0.5 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-100 whitespace-nowrap"
+              className="rounded border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-100 whitespace-nowrap"
             >
-              Liberar Edição
+              Voltar ao Modo Operacional
             </button>
           </div>
         </div>

@@ -373,6 +373,310 @@ export function TabTrialsEnrollments({
     return { activeTrials, pendingChecklists, completedChecklists, docsIncomplete };
   }, [trials, students]);
 
+  // Visão Executiva Enxuta para o Modo Coordenação (Somente Leitura)
+  const executiveActiveStudents = useMemo(
+    () => students.filter((s) => s.nexoStatus === 'Ativo'),
+    [students],
+  );
+
+  const executiveAlertCount = useMemo(
+    () =>
+      executiveActiveStudents.filter(
+        (s) => getMissingDocuments(s).length > 0 || hasExpiringOrExpiredExam(s),
+      ).length,
+    [executiveActiveStudents],
+  );
+
+  const executiveFilteredStudents = useMemo(() => {
+    const q = studentSearch.trim().toLowerCase();
+    return executiveActiveStudents
+      .filter((s) => {
+        if (studentCategoryFilter !== 'Todas' && s.category !== studentCategoryFilter) {
+          return false;
+        }
+        if (studentStatusFilter === 'expiring') {
+          const hasAlert =
+            getMissingDocuments(s).length > 0 || hasExpiringOrExpiredExam(s);
+          if (!hasAlert) return false;
+        }
+        if (q) {
+          const hay = `${s.name} ${s.category}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [
+    executiveActiveStudents,
+    studentSearch,
+    studentCategoryFilter,
+    studentStatusFilter,
+  ]);
+
+  if (readOnly) {
+    const getExecutiveStatusBadges = (student: Student) => {
+      const badges: { label: string; className: string }[] = [];
+      const atestadoInfo = getDocumentValidityInfo(student, 'atestadoMedico');
+      const laudoInfo = getDocumentValidityInfo(student, 'laudo');
+      const missingDocs = getMissingDocuments(student);
+      const progress = getChecklistProgress(student);
+
+      if (atestadoInfo.state === 'expired') {
+        badges.push({
+          label: 'Atestado Vencido',
+          className: 'border-red-300 bg-red-50 text-red-800',
+        });
+      } else if (atestadoInfo.state === 'expiring') {
+        badges.push({
+          label: `Atestado ${atestadoInfo.badgeLabel.toLowerCase()}`,
+          className: 'border-amber-300 bg-amber-50 text-amber-800',
+        });
+      }
+
+      if (laudoInfo.state === 'expired') {
+        badges.push({
+          label: 'Laudo Vencido',
+          className: 'border-red-300 bg-red-50 text-red-800',
+        });
+      } else if (laudoInfo.state === 'expiring') {
+        badges.push({
+          label: `Laudo ${laudoInfo.badgeLabel.toLowerCase()}`,
+          className: 'border-amber-300 bg-amber-50 text-amber-800',
+        });
+      }
+
+      const nonExpiredMissing = missingDocs.filter((m) => !m.includes('vencido'));
+      if (nonExpiredMissing.length > 0) {
+        badges.push({
+          label: `Pendência Doc (${nonExpiredMissing.length})`,
+          className: 'border-amber-200 bg-amber-50 text-amber-800',
+        });
+      }
+
+      if (badges.length === 0 && !progress.isComplete) {
+        badges.push({
+          label: `Matrícula ${progress.completed}/${progress.total}`,
+          className: 'border-slate-200 bg-slate-50 text-slate-700',
+        });
+      }
+
+      if (badges.length === 0) {
+        badges.push({
+          label:
+            atestadoInfo.state === 'valid'
+              ? `Em dia · Atestado até ${atestadoInfo.badgeLabel.replace('Válido até ', '')}`
+              : 'Em dia',
+          className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+        });
+      }
+
+      return badges;
+    };
+
+    return (
+      <div className="space-y-8">
+        {/* 1. Experimentais (Visualização Executiva) */}
+        <section className="rounded-lg border border-[#e2e8f0] bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                1. Aulas Experimentais
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Acompanhamento de agendas e conversões em matrícula.
+              </p>
+            </div>
+            <div className="flex items-center gap-1 rounded-md bg-slate-100 p-0.5">
+              {(['Todos', ...TRIAL_STATUSES] as const).map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => setTrialFilter(status)}
+                  className={`rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                    trialFilter === status
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {status}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            {filteredTrials.length === 0 ? (
+              <div className="px-5 py-8 text-center text-sm text-slate-500">
+                Nenhuma aula experimental encontrada para o filtro selecionado.
+              </div>
+            ) : (
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[#e2e8f0] text-xs font-medium text-slate-500">
+                    <th className="px-5 py-3">Aluno</th>
+                    <th className="px-4 py-3">Categoria</th>
+                    <th className="px-4 py-3">Data / Horário</th>
+                    <th className="px-5 py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredTrials.map((trial) => (
+                    <tr key={trial.id} className="hover:bg-slate-50/70">
+                      <td className="px-5 py-3 font-medium text-slate-900">
+                        {trial.studentName}
+                      </td>
+                      <td className="px-4 py-3 text-xs font-medium text-slate-700">
+                        {trial.category}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-600 tabular-nums whitespace-nowrap">
+                        {formatDateBR(trial.scheduledDate)} às {trial.scheduledTime || '—'}
+                      </td>
+                      <td className="px-5 py-3">
+                        <span
+                          className={`inline-block rounded-md border px-2.5 py-0.5 text-xs font-medium ${
+                            trial.status === 'Matriculado'
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                              : trial.status === 'Compareceu'
+                                ? 'border-blue-200 bg-blue-50 text-blue-800'
+                                : trial.status === 'Faltou'
+                                  ? 'border-red-200 bg-red-50 text-red-800'
+                                  : 'border-slate-200 bg-slate-50 text-slate-700'
+                          }`}
+                        >
+                          {trial.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </section>
+
+        {/* 2. Alunos Ativos — Visão Executiva */}
+        <section className="rounded-lg border border-[#e2e8f0] bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                2. Alunos Ativos — Situação Cadastral & Médica
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                {executiveActiveStudents.length} aluno(s) ativo(s) · {executiveAlertCount} com alerta médico ou pendência documental
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] bg-[#f8fafc] px-5 py-3">
+            <div className="relative min-w-[220px] flex-1 max-w-md">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={studentSearch}
+                onChange={(e) => setStudentSearch(e.target.value)}
+                placeholder="Buscar aluno ou categoria..."
+                className="w-full rounded-md border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Filtrar por categoria"
+                value={studentCategoryFilter}
+                onChange={(e) =>
+                  setStudentCategoryFilter(e.target.value as Category | 'Todas')
+                }
+                className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+              >
+                <option value="Todas">Todas as categorias</option>
+                {CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setStudentStatusFilter((prev) =>
+                    prev === 'expiring' ? 'all' : 'expiring',
+                  )
+                }
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                  studentStatusFilter === 'expiring'
+                    ? 'border-[#b91c1c] bg-red-50 text-[#b91c1c]'
+                    : executiveAlertCount > 0
+                      ? 'border-amber-200 bg-amber-50/70 text-amber-800 hover:border-amber-300'
+                      : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>Alertas (Exames / Pendências)</span>
+                <span
+                  className={`rounded px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none ${
+                    studentStatusFilter === 'expiring'
+                      ? 'bg-[#b91c1c] text-white'
+                      : executiveAlertCount > 0
+                        ? 'bg-amber-200/80 text-amber-900'
+                        : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {executiveAlertCount}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            {executiveFilteredStudents.length === 0 ? (
+              <div className="px-5 py-10 text-center text-sm text-slate-500">
+                Nenhum aluno ativo encontrado para os filtros atuais.
+              </div>
+            ) : (
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[#e2e8f0] text-xs font-medium text-slate-500">
+                    <th className="px-5 py-3">Atleta</th>
+                    <th className="px-4 py-3">Sub</th>
+                    <th className="px-5 py-3">Status Resumido</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {executiveFilteredStudents.map((student) => {
+                    const badges = getExecutiveStatusBadges(student);
+                    return (
+                      <tr key={student.id} className="hover:bg-slate-50/70">
+                        <td className="px-5 py-3 font-medium text-slate-900">
+                          {student.name}
+                        </td>
+                        <td className="px-4 py-3 text-xs font-semibold text-slate-700 whitespace-nowrap">
+                          {student.category}
+                        </td>
+                        <td className="px-5 py-3">
+                          <div className="flex flex-wrap gap-1.5">
+                            {badges.map((b, idx) => (
+                              <span
+                                key={idx}
+                                className={`inline-block rounded border px-2 py-0.5 text-xs font-medium ${b.className}`}
+                              >
+                                {b.label}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8">
       {/* Faixa compacta de resumo operacional */}

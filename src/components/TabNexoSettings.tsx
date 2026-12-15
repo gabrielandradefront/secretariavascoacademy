@@ -218,7 +218,8 @@ export function TabNexoSettings({
 
   return (
     <div className="space-y-8">
-      {/* 1. IMPORTADOR NEXOCONTROL (CSV / EXCEL) */}
+      {/* 1. IMPORTADOR NEXOCONTROL (CSV / EXCEL) — oculto no Modo Coordenação */}
+      {!readOnly && (
       <section className="rounded-lg border border-[#e2e8f0] bg-white">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
           <div className="flex items-start gap-2.5">
@@ -468,6 +469,16 @@ export function TabNexoSettings({
           )}
         </div>
       </section>
+      )}
+
+      {/* No Modo Coordenação, prioriza Radar de Transição de Sub no topo */}
+      {readOnly && (
+        <SubTransitionRadar
+          students={students}
+          sectionTitlePrefix="1. "
+          onNotify={onNotify}
+        />
+      )}
 
       {/* 2. ANIVERSARIANTES DO MÊS + ARTE AUTOMÁTICA */}
       <div id="aniversariantes-section" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -611,14 +622,17 @@ export function TabNexoSettings({
         </div>
       </div>
 
-      {/* 3. RADAR DE TRANSIÇÃO DE SUB (RETRÁTIL E COM BUSCA) */}
-      <SubTransitionRadar
-        students={students}
-        sectionTitlePrefix="3. "
-        onNotify={onNotify}
-      />
+      {/* 3. RADAR DE TRANSIÇÃO DE SUB (modo operacional) */}
+      {!readOnly && (
+        <SubTransitionRadar
+          students={students}
+          sectionTitlePrefix="3. "
+          onNotify={onNotify}
+        />
+      )}
 
-      {/* 4. BIBLIOTECA EDITÁVEL DE LINKS DE GRUPOS E MENSAGENS */}
+      {/* 4. BIBLIOTECA EDITÁVEL DE LINKS DE GRUPOS E MENSAGENS — oculta no Modo Coordenação */}
+      {!readOnly && (
       <section className="rounded-lg border border-[#e2e8f0] bg-white">
         <div className="border-b border-[#e2e8f0] px-5 py-4">
           <h2 className="text-base font-semibold text-slate-900">
@@ -797,6 +811,7 @@ export function TabNexoSettings({
           </div>
         </div>
       </section>
+      )}
     </div>
   );
 }

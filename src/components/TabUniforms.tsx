@@ -243,6 +243,214 @@ export function TabUniforms({
     });
   }, [orders, statusFilter, paymentFilter, search]);
 
+  const executiveSummaryGroups = useMemo(() => {
+    const openOrders = orders.filter((o) => o.status !== 'Entregue');
+    const map = new Map<
+      string,
+      {
+        key: string;
+        itemLabel: string;
+        size: string;
+        total: number;
+        filaQuinta: number;
+        pedidoFeito: number;
+        chegou: number;
+      }
+    >();
+
+    for (const order of openOrders) {
+      const itemLabel =
+        order.modality === 'Peça Avulsa' && order.loosePiece
+          ? `Peça Avulsa (${order.loosePiece})`
+          : order.modality;
+      const key = `${itemLabel}__${order.size}`;
+      const existing = map.get(key) ?? {
+        key,
+        itemLabel,
+        size: order.size,
+        total: 0,
+        filaQuinta: 0,
+        pedidoFeito: 0,
+        chegou: 0,
+      };
+      existing.total += 1;
+      if (order.status === 'Fila Quinta') existing.filaQuinta += 1;
+      else if (order.status === 'Pedido Feito') existing.pedidoFeito += 1;
+      else if (order.status === 'Chegou') existing.chegou += 1;
+      map.set(key, existing);
+    }
+
+    return Array.from(map.values()).sort(
+      (a, b) => b.total - a.total || a.itemLabel.localeCompare(b.itemLabel),
+    );
+  }, [orders]);
+
+  if (readOnly) {
+    const openOrdersCount = orders.filter((o) => o.status !== 'Entregue').length;
+    const executiveOrders = filteredOrders.filter((o) =>
+      statusFilter === 'Todos' ? o.status !== 'Entregue' : true,
+    );
+
+    return (
+      <div className="space-y-8">
+        {/* 1. Resumo Consolidado por Item e Tamanho */}
+        <section className="rounded-lg border border-[#e2e8f0] bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                1. Resumo Consolidado de Uniformes em Aberto
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                {openOrdersCount} pedido(s) aguardando envio, fornecedor ou retirada · {arrivedCount} pronto(s) para entrega
+              </p>
+            </div>
+          </div>
+
+          <div className="px-5 py-4">
+            {executiveSummaryGroups.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                Nenhum pedido de uniforme em aberto no momento.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                {executiveSummaryGroups.map((group) => (
+                  <div
+                    key={group.key}
+                    className="rounded-md border border-slate-200 bg-[#f8fafc] px-3.5 py-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-slate-900">
+                        {group.itemLabel}
+                      </span>
+                      <span className="rounded bg-[#111827] px-2 py-0.5 text-xs font-bold tabular-nums text-white">
+                        {group.total}x
+                      </span>
+                    </div>
+                    <div className="mt-1 text-xs font-medium text-slate-700">
+                      Tam. {group.size}
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap gap-2 text-[11px] tabular-nums text-slate-500">
+                      {group.filaQuinta > 0 && <span>{group.filaQuinta} Fila Quinta</span>}
+                      {group.pedidoFeito > 0 && <span>{group.pedidoFeito} Pedido Feito</span>}
+                      {group.chegou > 0 && (
+                        <span className="font-medium text-red-700">{group.chegou} Chegou</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 2. Lista de Pedidos em Andamento (Somente Leitura) */}
+        <section className="rounded-lg border border-[#e2e8f0] bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                2. Pedidos em Andamento
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Acompanhamento de pagamento e entrega dos uniformes solicitados.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[200px]">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Buscar aluno ou tamanho..."
+                  className="w-full rounded-md border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center gap-1 rounded-md bg-slate-100 p-0.5">
+                {(['Todos', ...UNIFORM_ORDER_STATUSES] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(st)}
+                    className={`rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                      statusFilter === st
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {st === 'Todos' ? 'Em aberto' : st}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            {executiveOrders.length === 0 ? (
+              <div className="px-5 py-10 text-center text-sm text-slate-500">
+                Nenhum pedido encontrado para este filtro.
+              </div>
+            ) : (
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[#e2e8f0] text-xs font-medium text-slate-500">
+                    <th className="px-5 py-3">Aluno & Categoria</th>
+                    <th className="px-4 py-3">Item & Tamanho</th>
+                    <th className="px-4 py-3">Pagamento</th>
+                    <th className="px-5 py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {executiveOrders.map((order) => (
+                    <tr key={order.id} className="hover:bg-slate-50/70">
+                      <td className="px-5 py-3">
+                        <div className="font-medium text-slate-900">{order.studentName}</div>
+                        <div className="mt-0.5 text-xs text-slate-500">{order.category}</div>
+                      </td>
+                      <td className="px-4 py-3 tabular-nums">
+                        <span className="font-medium text-slate-800">
+                          {formatUniformItemLabel(order)}
+                        </span>
+                        <span className="text-xs text-slate-500"> · Tam. {order.size}</span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-block rounded-md border px-2.5 py-0.5 text-xs font-medium ${
+                            order.paymentStatus === 'Pago'
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                              : 'border-amber-200 bg-amber-50 text-amber-800'
+                          }`}
+                        >
+                          {order.paymentStatus}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3">
+                        <span
+                          className={`inline-block rounded-md border px-2.5 py-0.5 text-xs font-medium ${
+                            order.status === 'Chegou'
+                              ? 'border-red-300 bg-red-50 text-red-900'
+                              : order.status === 'Entregue'
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                : order.status === 'Pedido Feito'
+                                  ? 'border-blue-200 bg-blue-50 text-blue-800'
+                                  : 'border-slate-200 bg-slate-50 text-slate-700'
+                          }`}
+                        >
+                          {order.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8">
       {/* GERADOR DE PEDIDO DA QUINTA-FEIRA */}
