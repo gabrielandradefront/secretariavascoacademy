@@ -7,6 +7,10 @@ import {
   Hash,
   X,
   Trophy,
+  ChevronDown,
+  ChevronUp,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import {
   CATEGORIES,
@@ -52,10 +56,13 @@ export function TabJerseysChampionship({
   const [assignNumber, setAssignNumber] = useState<string>('');
   const [assignOrigin, setAssignOrigin] = useState<JerseyOrigin>('Kit Jogo');
 
-  // Semáforo de campeonato
+  // Semáforo de campeonato (retrátil + paginado)
+  const CHAMP_PAGE_SIZE = 10;
+  const [isChampOpen, setIsChampOpen] = useState(false);
   const [champCategoryFilter, setChampCategoryFilter] = useState<Category | 'Todas'>('Todas');
   const [champEligibilityFilter, setChampEligibilityFilter] = useState<'all' | 'eligible' | 'blocked'>('all');
   const [champSearch, setChampSearch] = useState('');
+  const [champPage, setChampPage] = useState(1);
 
   const activeStudents = useMemo(
     () => students.filter((s) => s.nexoStatus === 'Ativo'),
@@ -132,7 +139,13 @@ export function TabJerseysChampionship({
 
   // Semáforo de Campeonatos (Copa Vasco / Competições)
   const eligibilityRows = useMemo(() => {
-    const q = champSearch.trim().toLowerCase();
+    const normalize = (val: string) =>
+      val
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+    const q = normalize(champSearch);
     return activeStudents
       .map((student) => ({
         student,
@@ -149,7 +162,9 @@ export function TabJerseysChampionship({
           return false;
         }
         if (q) {
-          const hay = `${student.name} ${student.category} ${student.jerseyNumber ?? ''}`.toLowerCase();
+          const hay = normalize(
+            `${student.name} ${student.category} ${student.jerseyNumber ?? ''}`,
+          );
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -162,14 +177,29 @@ export function TabJerseysChampionship({
       });
   }, [activeStudents, champCategoryFilter, champEligibilityFilter, champSearch]);
 
+  const totalChampPages = Math.max(1, Math.ceil(eligibilityRows.length / CHAMP_PAGE_SIZE));
+  const currentChampPage = Math.min(champPage, totalChampPages);
+  const champStartIndex = (currentChampPage - 1) * CHAMP_PAGE_SIZE;
+  const paginatedEligibilityRows = useMemo(
+    () => eligibilityRows.slice(champStartIndex, champStartIndex + CHAMP_PAGE_SIZE),
+    [eligibilityRows, champStartIndex],
+  );
+
   const champStats = useMemo(() => {
     let eligible = 0;
     let blocked = 0;
+    let registeredOnSite = 0;
     for (const stu of activeStudents) {
+      if (stu.championship.registeredOnSite) registeredOnSite++;
       if (evaluateChampionshipEligibility(stu).eligible) eligible++;
       else blocked++;
     }
-    return { total: activeStudents.length, eligible, blocked };
+    return {
+      total: activeStudents.length,
+      registeredOnSite,
+      eligible,
+      blocked,
+    };
   }, [activeStudents]);
 
   return (
@@ -383,109 +413,165 @@ export function TabJerseysChampionship({
         </div>
       </section>
 
-      {/* SEÇÃO 2: SEMÁFORO DE CAMPEONATO (COPA VASCO / COMPETIÇÕES) */}
+      {/* SEÇÃO 2: SEMÁFORO DE CAMPEONATO (RETRÁTIL E PAGINADO) */}
       <section className="rounded-lg border border-[#e2e8f0] bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e2e8f0] px-5 py-4">
-          <div className="flex items-start gap-2.5">
+        <div
+          role="button"
+          tabIndex={0}
+          aria-expanded={isChampOpen}
+          onClick={() => setIsChampOpen((v) => !v)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setIsChampOpen((v) => !v);
+            }
+          }}
+          className="flex cursor-pointer flex-wrap items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-slate-50/70"
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
             <Trophy className="mt-0.5 h-5 w-5 shrink-0 text-[#b91c1c]" />
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                2. Semáforo de Campeonato (Copa Vasco / Competições)
-              </h2>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold text-slate-900">
+                  2. Semáforo de Campeonatos (Copa Vasco / Competições)
+                </h2>
+                <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-700">
+                  {champStats.registeredOnSite} inscritos no site · {champStats.total} atletas
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-emerald-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                  {champStats.eligible} liberado{champStats.eligible === 1 ? '' : 's'}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums ${
+                    champStats.blocked > 0
+                      ? 'border-amber-200 bg-amber-50 text-amber-800'
+                      : 'border-slate-200 bg-slate-50 text-slate-500'
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      champStats.blocked > 0 ? 'bg-red-600' : 'bg-slate-400'
+                    }`}
+                  />
+                  {champStats.blocked} pendência{champStats.blocked === 1 ? '' : 's'}
+                </span>
+              </div>
               <p className="mt-0.5 text-xs text-slate-500">
                 Cruza automaticamente Uniforme Atualizado + Nº da Camisa + Documentação (Eletro, Atestado e RG) + Inscrição no Site.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-4 text-xs tabular-nums">
-            <span className="text-slate-600">
-              Ativos: <strong className="text-slate-900">{champStats.total}</strong>
-            </span>
-            <span className="text-emerald-700">
-              Aptos: <strong>{champStats.eligible}</strong>
-            </span>
-            <span className="text-red-700">
-              Bloqueados: <strong>{champStats.blocked}</strong>
-            </span>
-          </div>
+          <span
+            aria-hidden="true"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-500"
+          >
+            {isChampOpen ? (
+              <ChevronUp className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4" />
+            )}
+          </span>
         </div>
 
-        {/* Filtros do Semáforo */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] bg-[#f8fafc] px-5 py-3">
-          <div className="relative min-w-[220px] flex-1 max-w-sm">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={champSearch}
-              onChange={(e) => setChampSearch(e.target.value)}
-              placeholder="Buscar atleta ou número..."
-              className="w-full rounded-md border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
-            />
-          </div>
+        {isChampOpen && (
+          <div className="border-t border-[#e2e8f0]">
+            {/* Filtros do Semáforo */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] bg-[#f8fafc] px-5 py-3">
+              <div className="relative min-w-[220px] flex-1 max-w-sm">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={champSearch}
+                  onChange={(e) => {
+                    setChampSearch(e.target.value);
+                    setChampPage(1);
+                  }}
+                  placeholder="Buscar atleta ou número..."
+                  className="w-full rounded-md border border-slate-300 bg-white py-1.5 pr-8 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                />
+                {champSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChampSearch('');
+                      setChampPage(1);
+                    }}
+                    title="Limpar busca"
+                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Filtrar campeonato por categoria"
-              value={champCategoryFilter}
-              onChange={(e) =>
-                setChampCategoryFilter(e.target.value as Category | 'Todas')
-              }
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
-            >
-              <option value="Todas">Todas as categorias</option>
-              {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-
-            <div className="flex items-center gap-1 rounded-md bg-slate-200/70 p-0.5">
-              {(
-                [
-                  { id: 'all', label: 'Todos' },
-                  { id: 'eligible', label: 'Aptos' },
-                  { id: 'blocked', label: 'Bloqueados' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setChampEligibilityFilter(tab.id)}
-                  className={`rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
-                    champEligibilityFilter === tab.id
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Filtrar campeonato por categoria"
+                  value={champCategoryFilter}
+                  onChange={(e) => {
+                    setChampCategoryFilter(e.target.value as Category | 'Todas');
+                    setChampPage(1);
+                  }}
+                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
                 >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+                  <option value="Todas">Todas as categorias</option>
+                  {CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
 
-        {/* Tabela Semáforo */}
-        <div className="overflow-x-auto">
-          {eligibilityRows.length === 0 ? (
-            <div className="px-5 py-10 text-center text-sm text-slate-500">
-              Nenhum atleta ativo encontrado para os filtros selecionados.
+                <div className="flex items-center gap-1 rounded-md bg-slate-200/70 p-0.5">
+                  {(
+                    [
+                      { id: 'all', label: 'Todos' },
+                      { id: 'eligible', label: 'Aptos' },
+                      { id: 'blocked', label: 'Bloqueados' },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setChampEligibilityFilter(tab.id);
+                        setChampPage(1);
+                      }}
+                      className={`rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                        champEligibilityFilter === tab.id
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
-          ) : (
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-[#e2e8f0] text-xs font-medium text-slate-500">
-                  <th className="px-5 py-3">Atleta</th>
-                  <th className="px-4 py-3">Uniforme Atualizado</th>
-                  <th className="px-4 py-3">Nº Camisa</th>
-                  <th className="px-4 py-3">Eletro + Atestado + RG</th>
-                  <th className="px-4 py-3">Inscrito no Site</th>
-                  <th className="px-5 py-3">Situação na Competição</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {eligibilityRows.map(({ student, evalResult }) => (
+
+            {/* Tabela Semáforo */}
+            <div className="overflow-x-auto">
+              {eligibilityRows.length === 0 ? (
+                <div className="px-5 py-10 text-center text-sm text-slate-500">
+                  Nenhum atleta ativo encontrado para os filtros selecionados.
+                </div>
+              ) : (
+                <table className="w-full border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-[#e2e8f0] text-xs font-medium text-slate-500">
+                      <th className="px-5 py-3">Atleta</th>
+                      <th className="px-4 py-3">Uniforme Atualizado</th>
+                      <th className="px-4 py-3">Nº Camisa</th>
+                      <th className="px-4 py-3">Eletro + Atestado + RG</th>
+                      <th className="px-4 py-3">Inscrito no Site</th>
+                      <th className="px-5 py-3">Situação na Competição</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {paginatedEligibilityRows.map(({ student, evalResult }) => (
                   <tr
                     key={student.id}
                     className="transition-colors hover:bg-slate-50/70"
@@ -619,6 +705,48 @@ export function TabJerseysChampionship({
             </table>
           )}
         </div>
+
+            {/* Paginação automática acima de 10 itens */}
+            {eligibilityRows.length > CHAMP_PAGE_SIZE && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e2e8f0] bg-[#f8fafc] px-5 py-3 text-xs text-slate-600">
+                <div className="tabular-nums">
+                  Exibindo{' '}
+                  <strong className="text-slate-900">
+                    {champStartIndex + 1}–{Math.min(champStartIndex + CHAMP_PAGE_SIZE, eligibilityRows.length)}
+                  </strong>{' '}
+                  de <strong className="text-slate-900">{eligibilityRows.length}</strong> atleta
+                  {eligibilityRows.length === 1 ? '' : 's'}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={currentChampPage <= 1}
+                    onClick={() => setChampPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <span>Anterior</span>
+                  </button>
+
+                  <span className="px-1.5 font-medium text-slate-700 tabular-nums">
+                    Página {currentChampPage} de {totalChampPages}
+                  </span>
+
+                  <button
+                    type="button"
+                    disabled={currentChampPage >= totalChampPages}
+                    onClick={() => setChampPage((p) => Math.min(totalChampPages, p + 1))}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    <span>Próxima</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* SEÇÃO 3: RADAR DE TRANSIÇÃO DE CATEGORIA (SUB) RETRÁTIL E COM BUSCA */}
