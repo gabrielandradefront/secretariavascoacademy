@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AcademyData,
   ActiveTab,
+  BirthdayArtConfig,
   Category,
   DocumentKey,
   EnrollmentChecklistKey,
@@ -765,6 +766,20 @@ export default function App() {
     }));
   };
 
+  const handleUpdateBirthdayArt = (patch: Partial<BirthdayArtConfig>) => {
+    if (guardReadOnly()) return;
+    setData((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        birthdayArt: {
+          ...prev.settings.birthdayArt,
+          ...patch,
+        },
+      },
+    }));
+  };
+
   // --- Handlers Recados do Balcão ---
   const handleAddNote = (text: string) => {
     if (guardReadOnly()) return;
@@ -899,6 +914,7 @@ export default function App() {
             onConfirmNexoImport={handleConfirmNexoImport}
             onUpdateGroupLink={handleUpdateGroupLink}
             onUpdateTemplate={handleUpdateTemplate}
+            onUpdateBirthdayArt={handleUpdateBirthdayArt}
             onNotify={notify}
           />
         )}

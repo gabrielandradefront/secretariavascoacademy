@@ -198,9 +198,17 @@ export interface MessageTemplates {
   documentReminder: string;
 }
 
+export interface BirthdayArtConfig {
+  backgroundDataUrl: string | null;
+  namesYPercent: number;
+  fontSize: number;
+  monthYPercent: number;
+}
+
 export interface AcademySettings {
   groupLinks: Record<Category, string>;
   templates: MessageTemplates;
+  birthdayArt: BirthdayArtConfig;
 }
 
 export interface AcademyData {
@@ -242,6 +250,13 @@ export const DEFAULT_TEMPLATES: MessageTemplates = {
     'Olá, {RESPONSAVEL}! Passando para avisar que o uniforme de {ALUNO} ({ITEM} — Tam. {TAMANHO}) já chegou na secretaria da Vasco Academy Bangu e está disponível para retirada no horário de atendimento.',
   documentReminder:
     'Olá, {RESPONSAVEL}! Tudo bem? Para manter a pasta de {ALUNO} ({CATEGORIA}) regularizada e liberada para competições na Vasco Academy Bangu, ainda precisamos dos seguintes documentos pendentes:\n{PENDENCIAS}\nPode enviar foto legível por aqui ou entregar presencialmente na secretaria. Obrigado!',
+};
+
+export const DEFAULT_BIRTHDAY_ART_CONFIG: BirthdayArtConfig = {
+  backgroundDataUrl: null,
+  namesYPercent: 34,
+  fontSize: 28,
+  monthYPercent: 20,
 };
 
 export function createEmptyChecklist(): EnrollmentChecklist {

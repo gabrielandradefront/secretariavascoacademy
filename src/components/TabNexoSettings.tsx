@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import {
   AcademySettings,
+  BirthdayArtConfig,
   CATEGORIES,
   Category,
   DEFAULT_TEMPLATES,
@@ -49,6 +50,7 @@ import {
   copyToClipboard,
   getBirthdaysForMonth,
 } from '../utils/templates';
+import { BirthdayArtGenerator } from './BirthdayArtGenerator';
 
 interface TabNexoSettingsProps {
   students: Student[];
@@ -62,6 +64,7 @@ interface TabNexoSettingsProps {
   onConfirmNexoImport: (preview: NexoImportPreview) => void;
   onUpdateGroupLink: (category: Category, url: string) => void;
   onUpdateTemplate: (key: MessageTemplateKey, value: string) => void;
+  onUpdateBirthdayArt: (patch: Partial<BirthdayArtConfig>) => void;
   onNotify: (type: 'success' | 'error' | 'info', text: string) => void;
 }
 
@@ -124,6 +127,7 @@ export function TabNexoSettings({
   onConfirmNexoImport,
   onUpdateGroupLink,
   onUpdateTemplate,
+  onUpdateBirthdayArt,
   onNotify,
 }: TabNexoSettingsProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -405,10 +409,10 @@ export function TabNexoSettings({
         </div>
       </section>
 
-      {/* 2. ANIVERSARIANTES DO MÊS + RADAR DE TRANSIÇÃO DE SUB */}
-      <div id="aniversariantes-section" className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      {/* 2. ANIVERSARIANTES DO MÊS + ARTE AUTOMÁTICA */}
+      <div id="aniversariantes-section" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Aniversariantes do mês */}
-        <section className="flex flex-col rounded-lg border border-[#e2e8f0] bg-white">
+        <section className="flex flex-col rounded-lg border border-[#e2e8f0] bg-white lg:col-span-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
             <div className="flex items-start gap-2.5">
               <Cake className="mt-0.5 h-5 w-5 shrink-0 text-[#b91c1c]" />
@@ -443,7 +447,7 @@ export function TabNexoSettings({
                 <strong>{MONTH_NAMES_PT[selectedMonth]}</strong>.
               </p>
             ) : (
-              <ul className="divide-y divide-slate-100 rounded-md border border-slate-200">
+              <ul className="max-h-64 overflow-y-auto divide-y divide-slate-100 rounded-md border border-slate-200">
                 {birthdays.map((entry) => (
                   <li
                     key={entry.student.id}
@@ -489,70 +493,82 @@ export function TabNexoSettings({
           </div>
         </section>
 
-        {/* Radar de Transição de Sub */}
-        <section className="flex flex-col rounded-lg border border-[#e2e8f0] bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
-            <div className="flex items-start gap-2.5">
-              <ArrowRightLeft className="mt-0.5 h-5 w-5 shrink-0 text-slate-600" />
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">
-                  3. Radar de Transição de Sub ({refYear} → {refYear + 1})
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Alunos ativos que mudam de categoria na virada de ano pelo ano de nascimento.
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={transitions.length === 0}
-              onClick={handleCopyTransitions}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
-            >
-              <Copy className="h-3.5 w-3.5 text-slate-500" />
-              <span>Copiar Radar</span>
-            </button>
-          </div>
-
-          <div className="flex-1 p-5">
-            {transitions.length === 0 ? (
-              <p className="text-sm text-slate-500">
-                Nenhum aluno ativo cadastrado muda de categoria em {refYear + 1}.
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
-                      <th className="py-2 pr-3">Aluno</th>
-                      <th className="px-3 py-2">Ano Nasc.</th>
-                      <th className="py-2 pl-3 text-right">Transição</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {transitions.map((t) => (
-                      <tr key={t.student.id}>
-                        <td className="py-2.5 pr-3 font-medium text-slate-900">
-                          {t.student.name}
-                        </td>
-                        <td className="px-3 py-2.5 text-xs tabular-nums text-slate-500">
-                          {t.birthYear}
-                        </td>
-                        <td className="py-2.5 pl-3 text-right text-xs font-semibold whitespace-nowrap">
-                          <span className="text-slate-600">{t.currentCategory}</span>
-                          <span className="mx-1.5 text-slate-400">→</span>
-                          <span className="text-[#b91c1c]">{t.nextCategory}</span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </section>
+        {/* Prévia automática da Arte de Aniversariantes */}
+        <div className="lg:col-span-7">
+          <BirthdayArtGenerator
+            birthdays={birthdays}
+            monthIndex={selectedMonth}
+            config={settings.birthdayArt}
+            readOnly={readOnly}
+            onUpdateConfig={onUpdateBirthdayArt}
+            onNotify={onNotify}
+          />
+        </div>
       </div>
+
+      {/* 3. RADAR DE TRANSIÇÃO DE SUB */}
+      <section className="flex flex-col rounded-lg border border-[#e2e8f0] bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
+          <div className="flex items-start gap-2.5">
+            <ArrowRightLeft className="mt-0.5 h-5 w-5 shrink-0 text-slate-600" />
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                3. Radar de Transição de Sub ({refYear} → {refYear + 1})
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Alunos ativos que mudam de categoria na virada de ano pelo ano de nascimento.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={transitions.length === 0}
+            onClick={handleCopyTransitions}
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
+          >
+            <Copy className="h-3.5 w-3.5 text-slate-500" />
+            <span>Copiar Radar</span>
+          </button>
+        </div>
+
+        <div className="flex-1 p-5">
+          {transitions.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              Nenhum aluno ativo cadastrado muda de categoria em {refYear + 1}.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
+                    <th className="py-2 pr-3">Aluno</th>
+                    <th className="px-3 py-2">Ano Nasc.</th>
+                    <th className="py-2 pl-3 text-right">Transição</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {transitions.map((t) => (
+                    <tr key={t.student.id}>
+                      <td className="py-2.5 pr-3 font-medium text-slate-900">
+                        {t.student.name}
+                      </td>
+                      <td className="px-3 py-2.5 text-xs tabular-nums text-slate-500">
+                        {t.birthYear}
+                      </td>
+                      <td className="py-2.5 pl-3 text-right text-xs font-semibold whitespace-nowrap">
+                        <span className="text-slate-600">{t.currentCategory}</span>
+                        <span className="mx-1.5 text-slate-400">→</span>
+                        <span className="text-[#b91c1c]">{t.nextCategory}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* 4. BIBLIOTECA EDITÁVEL DE LINKS DE GRUPOS E MENSAGENS */}
       <section className="rounded-lg border border-[#e2e8f0] bg-white">

@@ -1,5 +1,6 @@
 import {
   AcademyData,
+  DEFAULT_BIRTHDAY_ART_CONFIG,
   DEFAULT_GROUP_LINKS,
   DEFAULT_TEMPLATES,
 } from '../types/academy';
@@ -57,6 +58,10 @@ export function hydrateData(raw: Partial<AcademyData> | null | undefined): Acade
       templates: {
         ...DEFAULT_TEMPLATES,
         ...(raw.settings?.templates ?? {}),
+      },
+      birthdayArt: {
+        ...DEFAULT_BIRTHDAY_ART_CONFIG,
+        ...(raw.settings?.birthdayArt ?? {}),
       },
     },
   };

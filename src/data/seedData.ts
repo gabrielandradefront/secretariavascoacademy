@@ -1,5 +1,6 @@
 import {
   AcademyData,
+  DEFAULT_BIRTHDAY_ART_CONFIG,
   DEFAULT_GROUP_LINKS,
   DEFAULT_TEMPLATES,
 } from '../types/academy';
@@ -230,6 +231,7 @@ export function createSeedData(): AcademyData {
     settings: {
       groupLinks: { ...DEFAULT_GROUP_LINKS },
       templates: { ...DEFAULT_TEMPLATES },
+      birthdayArt: { ...DEFAULT_BIRTHDAY_ART_CONFIG },
     },
   };
 }
