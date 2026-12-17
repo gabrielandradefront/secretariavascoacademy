@@ -337,7 +337,7 @@ export function TabNexoSettings({
                     Alunos já matriculados (Documentos OK)
                   </div>
                   <div className="mt-0.5 text-[11px] text-slate-500">
-                    Padrão para carga inicial — marca os {DOCUMENT_ITEMS.length} documentos como entregues (Atestado e Laudo ficam como &quot;Sem data&quot; para ajuste retroativo).
+                    Padrão para carga inicial — marca os {DOCUMENT_ITEMS.length} documentos como entregues (Atestado e ECG ficam como &quot;Sem data&quot; para ajuste retroativo).
                   </div>
                 </div>
               </label>

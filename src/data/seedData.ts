@@ -25,7 +25,7 @@ export function createSeedData(): AcademyData {
 
   // Datas de emissão de exemplo cobrindo os 3 estados (válido, a vencer <= 30d e vencido)
   const validIssued = offsetDaysIso(now, -45); // ~4.5 meses restantes
-  const validLaudoIssued = offsetDaysIso(now, -20);
+  const validEcgIssued = offsetDaysIso(now, -20);
   const expiringIssued = offsetDaysIso(now, -165); // ~18 dias restantes
   const expiredIssued = offsetDaysIso(now, -210); // vencido há ~30 dias
 
@@ -93,7 +93,6 @@ export function createSeedData(): AcademyData {
           decEscolar: true,
           eletrocardiograma: true,
           atestadoMedico: true,
-          laudo: true,
           contratoAssinado: true,
         },
         documentValidity: {
@@ -101,9 +100,9 @@ export function createSeedData(): AcademyData {
             issuedAt: validIssued,
             expiresAt: addMonthsIso(validIssued, 6),
           },
-          laudo: {
-            issuedAt: validLaudoIssued,
-            expiresAt: addMonthsIso(validLaudoIssued, 6),
+          eletrocardiograma: {
+            issuedAt: validEcgIssued,
+            expiresAt: addMonthsIso(validEcgIssued, 6),
           },
         },
         championship: {
@@ -139,7 +138,6 @@ export function createSeedData(): AcademyData {
           decEscolar: false,
           eletrocardiograma: false,
           atestadoMedico: true,
-          laudo: false,
           contratoAssinado: true,
         },
         documentValidity: {
@@ -181,7 +179,6 @@ export function createSeedData(): AcademyData {
           decEscolar: true,
           eletrocardiograma: false,
           atestadoMedico: true,
-          laudo: true,
           contratoAssinado: true,
         },
         documentValidity: {

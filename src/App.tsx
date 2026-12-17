@@ -767,13 +767,13 @@ export default function App() {
         if (scope === 'exams_only') {
           const nextValidity: DocumentValidityMap = { ...(s.documentValidity ?? {}) };
           delete nextValidity.atestadoMedico;
-          delete nextValidity.laudo;
+          delete nextValidity.eletrocardiograma;
           return {
             ...s,
             documents: {
               ...s.documents,
               atestadoMedico: false,
-              laudo: false,
+              eletrocardiograma: false,
             },
             documentValidity: nextValidity,
             updatedAt: now,
@@ -792,7 +792,7 @@ export default function App() {
     notify(
       'info',
       scope === 'exams_only'
-        ? `Exames médicos (Atestado e Laudo) desmarcados para ${studentIds.length} aluno(s) ativo(s).`
+        ? `Exames médicos (Atestado e ECG) desmarcados para ${studentIds.length} aluno(s) ativo(s).`
         : `Todos os ${DOCUMENT_ITEMS.length} documentos e exames desmarcados como pendentes para ${studentIds.length} aluno(s) ativo(s).`,
     );
   };
@@ -1013,7 +1013,6 @@ export default function App() {
           rgAluno: update.documents.rgAluno,
           eletrocardiograma: update.documents.eletrocardiograma,
           atestadoMedico: update.documents.atestadoMedico,
-          laudo: update.documents.laudo,
         };
 
         const nextValidity: DocumentValidityMap = {

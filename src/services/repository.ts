@@ -52,15 +52,6 @@ export function isCloudPayloadEmpty(raw: unknown): boolean {
 
 function normalizeStudent(student: Student): Student {
   const rawDocs = (student.documents ?? {}) as Partial<Record<DocumentKey, boolean>>;
-  const hadAllLegacyDocs =
-    Boolean(rawDocs.rgAluno) &&
-    Boolean(rawDocs.certidao) &&
-    Boolean(rawDocs.rgResp) &&
-    Boolean(rawDocs.comprovRes) &&
-    Boolean(rawDocs.decEscolar) &&
-    Boolean(rawDocs.eletrocardiograma) &&
-    Boolean(rawDocs.atestadoMedico) &&
-    Boolean(rawDocs.contratoAssinado);
 
   const documents: DocumentChecklist = {
     rgAluno: Boolean(rawDocs.rgAluno),
@@ -70,7 +61,6 @@ function normalizeStudent(student: Student): Student {
     decEscolar: Boolean(rawDocs.decEscolar),
     eletrocardiograma: Boolean(rawDocs.eletrocardiograma),
     atestadoMedico: Boolean(rawDocs.atestadoMedico),
-    laudo: typeof rawDocs.laudo === 'boolean' ? rawDocs.laudo : hadAllLegacyDocs,
     contratoAssinado: Boolean(rawDocs.contratoAssinado),
   };
 

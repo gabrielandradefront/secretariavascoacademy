@@ -45,14 +45,13 @@ export type DocumentKey =
   | 'decEscolar'
   | 'eletrocardiograma'
   | 'atestadoMedico'
-  | 'laudo'
   | 'contratoAssinado';
 
-export type ValidityDocumentKey = 'atestadoMedico' | 'laudo';
+export type ValidityDocumentKey = 'atestadoMedico' | 'eletrocardiograma';
 
 export const VALIDITY_DOCUMENT_KEYS: ValidityDocumentKey[] = [
   'atestadoMedico',
-  'laudo',
+  'eletrocardiograma',
 ];
 
 export interface DocumentValidityRecord {
@@ -76,9 +75,8 @@ export const DOCUMENT_ITEMS: {
   { key: 'rgResp', label: 'RG do Responsável', shortLabel: 'RG Resp.' },
   { key: 'comprovRes', label: 'Comprovante de Residência', shortLabel: 'Comprov. Res.' },
   { key: 'decEscolar', label: 'Declaração Escolar', shortLabel: 'Dec. Escolar' },
-  { key: 'eletrocardiograma', label: 'Eletrocardiograma', shortLabel: 'Eletrocardiograma', championshipRequired: true },
+  { key: 'eletrocardiograma', label: 'Eletrocardiograma (ECG)', shortLabel: 'Eletro (ECG)', championshipRequired: true, hasValidity: true },
   { key: 'atestadoMedico', label: 'Atestado Médico', shortLabel: 'Atestado Médico', championshipRequired: true, hasValidity: true },
-  { key: 'laudo', label: 'Laudo', shortLabel: 'Laudo', hasValidity: true },
   { key: 'contratoAssinado', label: 'Contrato Assinado', shortLabel: 'Contrato Assinado' },
 ];
 
@@ -121,7 +119,6 @@ export interface ChampionshipAthleteUpdate {
     rgAluno: boolean;
     eletrocardiograma: boolean;
     atestadoMedico: boolean;
-    laudo: boolean;
   };
   documentIssuedDates: Partial<Record<ValidityDocumentKey, string>>;
 }
@@ -422,7 +419,6 @@ export function createEmptyDocuments(): DocumentChecklist {
     decEscolar: false,
     eletrocardiograma: false,
     atestadoMedico: false,
-    laudo: false,
     contratoAssinado: false,
   };
 }
@@ -436,7 +432,6 @@ export function createAllDocumentsCompleted(): DocumentChecklist {
     decEscolar: true,
     eletrocardiograma: true,
     atestadoMedico: true,
-    laudo: true,
     contratoAssinado: true,
   };
 }

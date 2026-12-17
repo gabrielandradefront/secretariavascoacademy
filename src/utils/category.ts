@@ -268,7 +268,7 @@ export interface DocumentValidityInfo {
 }
 
 export function isValidityDocumentKey(key: DocumentKey): key is ValidityDocumentKey {
-  return key === 'atestadoMedico' || key === 'laudo';
+  return key === 'atestadoMedico' || key === 'eletrocardiograma';
 }
 
 export function getDocumentValidityInfo(
@@ -320,7 +320,7 @@ export function getDocumentValidityInfo(
   }
 
   const expiredLabel =
-    key === 'atestadoMedico' ? 'Atestado Vencido' : 'Laudo Vencido';
+    key === 'atestadoMedico' ? 'Atestado Vencido' : 'ECG Vencido';
 
   if (daysRemaining < 0) {
     return {
@@ -412,32 +412,35 @@ export function evaluateChampionshipEligibility(
   const uniformOk = Boolean(student.championship.uniformUpdated);
   const jerseyOk = student.jerseyNumber !== null && student.jerseyNumber > 0;
   const hasRg = Boolean(student.documents.rgAluno);
-  const hasEletro = Boolean(student.documents.eletrocardiograma);
+  const eletroInfo = getDocumentValidityInfo(student, 'eletrocardiograma');
   const atestadoInfo = getDocumentValidityInfo(student, 'atestadoMedico');
-  const laudoInfo = getDocumentValidityInfo(student, 'laudo');
+  const hasEletro =
+    Boolean(student.documents.eletrocardiograma) && eletroInfo.state !== 'expired';
   const hasAtestado =
     Boolean(student.documents.atestadoMedico) && atestadoInfo.state !== 'expired';
-  const laudoNotExpired = laudoInfo.state !== 'expired';
-  const docsOk = hasRg && hasEletro && hasAtestado && laudoNotExpired;
+  const docsOk = hasRg && hasEletro && hasAtestado;
   const siteOk = Boolean(student.championship.registeredOnSite);
 
   const hasExpiredExam =
-    atestadoInfo.state === 'expired' || laudoInfo.state === 'expired';
+    atestadoInfo.state === 'expired' || eletroInfo.state === 'expired';
 
   const blockers: string[] = [];
   if (!uniformOk) blockers.push('Uniforme atualizado');
   if (!jerseyOk) blockers.push('Nº da camisa');
   if (!hasRg) blockers.push('RG do Aluno');
-  if (!hasEletro) blockers.push('Eletrocardiograma');
+  if (!hasEletro) {
+    blockers.push(
+      eletroInfo.state === 'expired'
+        ? 'Eletrocardiograma (vencido)'
+        : 'Eletrocardiograma (ECG)',
+    );
+  }
   if (!hasAtestado) {
     blockers.push(
       atestadoInfo.state === 'expired'
         ? 'Atestado Médico (vencido)'
         : 'Atestado Médico',
     );
-  }
-  if (!laudoNotExpired) {
-    blockers.push('Laudo Cardiológico (vencido)');
   }
   if (!siteOk) blockers.push('Inscrição no site');
 
@@ -449,7 +452,7 @@ export function evaluateChampionshipEligibility(
     !siteOk ||
     !jerseyOk ||
     !uniformOk ||
-    (!hasRg && !hasEletro && !student.documents.atestadoMedico)
+    (!hasRg && !student.documents.eletrocardiograma && !student.documents.atestadoMedico)
   ) {
     trafficLight = 'red';
   } else {
