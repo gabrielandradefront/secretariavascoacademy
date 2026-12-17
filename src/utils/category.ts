@@ -488,3 +488,58 @@ export function generateId(prefix: string): string {
   }
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 }
+
+function formatGoogleCalendarDateTime(date: Date): string {
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  return (
+    `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}` +
+    `T${pad2(date.getHours())}${pad2(date.getMinutes())}00`
+  );
+}
+
+export function buildGoogleCalendarTrialUrl(trial: {
+  studentName: string;
+  category: string;
+  guardianName: string;
+  whatsapp: string;
+  scheduledDate: string;
+  scheduledTime: string;
+  notes?: string;
+}): string {
+  const fallbackDate = getTodayIso();
+  const dateSource = /^\d{4}-\d{2}-\d{2}$/.test(trial.scheduledDate)
+    ? trial.scheduledDate
+    : fallbackDate;
+  const [yearStr, monthStr, dayStr] = dateSource.split('-');
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+
+  const timeMatch = (trial.scheduledTime || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+  const hour = timeMatch ? Math.min(23, Math.max(0, Number(timeMatch[1]))) : 18;
+  const minute = timeMatch ? Math.min(59, Math.max(0, Number(timeMatch[2]))) : 0;
+
+  const start = new Date(year, month - 1, day, hour, minute, 0);
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  const startStr = formatGoogleCalendarDateTime(start);
+  const endStr = formatGoogleCalendarDateTime(end);
+
+  const text = `Aula Experimental — ${trial.studentName} (${trial.category})`;
+  const details = [
+    `Responsável: ${trial.guardianName || 'Não informado'}`,
+    `Telefone/WhatsApp: ${trial.whatsapp || 'Não informado'}`,
+    `Observações: ${trial.notes?.trim() || 'Nenhuma'}`,
+    '',
+    'Criado pelo Painel Vasco Academy Bangu.',
+  ].join('\n');
+  const location = 'Vasco Academy Bangu';
+
+  return (
+    'https://calendar.google.com/calendar/render?action=TEMPLATE' +
+    `&text=${encodeURIComponent(text)}` +
+    `&dates=${encodeURIComponent(startStr)}/${encodeURIComponent(endStr)}` +
+    `&details=${encodeURIComponent(details)}` +
+    `&location=${encodeURIComponent(location)}`
+  );
+}
+

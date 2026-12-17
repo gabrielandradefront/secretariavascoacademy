@@ -13,6 +13,7 @@ import {
   Plus,
   Link as LinkIcon,
   Calendar,
+  CalendarPlus,
   AlertCircle,
   Clock,
   RotateCcw,
@@ -37,6 +38,7 @@ import {
 } from '../types/academy';
 import {
   DocumentValidityState,
+  buildGoogleCalendarTrialUrl,
   calculateCategory,
   formatDateBR,
   getChecklistProgress,
@@ -124,6 +126,14 @@ export function TabTrialsEnrollments({
   const [trialDate, setTrialDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [trialTime, setTrialTime] = useState('18:00');
   const [trialFilter, setTrialFilter] = useState<TrialStatus | 'Todos'>('Todos');
+  const [lastCreatedTrial, setLastCreatedTrial] = useState<{
+    studentName: string;
+    category: Category;
+    guardianName: string;
+    whatsapp: string;
+    scheduledDate: string;
+    scheduledTime: string;
+  } | null>(null);
 
   // Formulário opcional de Matrícula Direta
   const [showDirectForm, setShowDirectForm] = useState(false);
@@ -203,7 +213,7 @@ export function TabTrialsEnrollments({
     }
 
     const category = calculateCategory(trialBirthDate);
-    onAddTrial({
+    const createdTrialPayload = {
       studentName: trialName.trim(),
       birthDate: trialBirthDate,
       category,
@@ -211,6 +221,15 @@ export function TabTrialsEnrollments({
       whatsapp: trialWhatsapp.trim(),
       scheduledDate: trialDate,
       scheduledTime: trialTime,
+    };
+    onAddTrial(createdTrialPayload);
+    setLastCreatedTrial({
+      studentName: createdTrialPayload.studentName,
+      category: createdTrialPayload.category,
+      guardianName: createdTrialPayload.guardianName,
+      whatsapp: createdTrialPayload.whatsapp,
+      scheduledDate: createdTrialPayload.scheduledDate,
+      scheduledTime: createdTrialPayload.scheduledTime,
     });
 
     setTrialName('');
@@ -906,6 +925,39 @@ export function TabTrialsEnrollments({
             </div>
           </div>
           </fieldset>
+
+          {!readOnly && lastCreatedTrial && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs text-emerald-900">
+              <div className="flex items-center gap-2">
+                <Check className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                <span>
+                  Experimental de <strong>{lastCreatedTrial.studentName}</strong> ({lastCreatedTrial.category}) agendada para{' '}
+                  <strong className="tabular-nums">
+                    {formatDateBR(lastCreatedTrial.scheduledDate)} às {lastCreatedTrial.scheduledTime || '18:00'}
+                  </strong>.
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href={buildGoogleCalendarTrialUrl(lastCreatedTrial)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 whitespace-nowrap"
+                >
+                  <CalendarPlus className="h-3.5 w-3.5 text-emerald-700" />
+                  <span>Abrir no Google Agenda para criar alerta</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setLastCreatedTrial(null)}
+                  aria-label="Fechar aviso"
+                  className="rounded p-1 text-emerald-700 hover:bg-emerald-100"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </form>
 
         {/* Lista de aulas experimentais */}
@@ -988,6 +1040,19 @@ export function TabTrialsEnrollments({
 
                       <td className="px-5 py-3.5">
                         <div className="flex items-center justify-end gap-2">
+                          {!readOnly && (
+                            <a
+                              href={buildGoogleCalendarTrialUrl(trial)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Agendar alerta no Google Agenda"
+                              aria-label={`Agendar alerta no Google Agenda para ${trial.studentName}`}
+                              className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white p-1.5 text-slate-600 transition-colors hover:border-[#b91c1c]/40 hover:bg-red-50 hover:text-[#b91c1c]"
+                            >
+                              <CalendarPlus className="h-4 w-4" />
+                            </a>
+                          )}
+
                           <button
                             type="button"
                             onClick={() => handleCopyTrialConfirmation(trial)}
