@@ -14,6 +14,8 @@ import {
   Link as LinkIcon,
   Calendar,
   CalendarPlus,
+  ClipboardPaste,
+  Sparkles,
   AlertCircle,
   Clock,
   RotateCcw,
@@ -46,6 +48,7 @@ import {
   getMissingDocuments,
   hasExpiringOrExpiredExam,
   isValidityDocumentKey,
+  parseTrialWhatsAppText,
 } from '../utils/category';
 import { copyToClipboard, renderTemplate } from '../utils/templates';
 
@@ -119,20 +122,29 @@ export function TabTrialsEnrollments({
   onNotify,
 }: TabTrialsEnrollmentsProps) {
   // Formulário rápido de Aula Experimental
+  const [trialEntryMode, setTrialEntryMode] = useState<'manual' | 'whatsapp'>('manual');
+  const [trialWhatsappRawText, setTrialWhatsappRawText] = useState('');
+  const [trialExtractNotice, setTrialExtractNotice] = useState<{
+    fields: string[];
+  } | null>(null);
   const [trialName, setTrialName] = useState('');
   const [trialBirthDate, setTrialBirthDate] = useState('');
+  const [trialCategory, setTrialCategory] = useState<StudentCategory>('Sub 11');
+  const [trialCategoryManual, setTrialCategoryManual] = useState(false);
   const [trialGuardian, setTrialGuardian] = useState('');
   const [trialWhatsapp, setTrialWhatsapp] = useState('');
   const [trialDate, setTrialDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [trialTime, setTrialTime] = useState('18:00');
+  const [trialNotes, setTrialNotes] = useState('');
   const [trialFilter, setTrialFilter] = useState<TrialStatus | 'Todos'>('Todos');
   const [lastCreatedTrial, setLastCreatedTrial] = useState<{
     studentName: string;
-    category: Category;
+    category: StudentCategory;
     guardianName: string;
     whatsapp: string;
     scheduledDate: string;
     scheduledTime: string;
+    notes?: string;
   } | null>(null);
 
   // Formulário opcional de Matrícula Direta
@@ -196,23 +208,64 @@ export function TabTrialsEnrollments({
     }, 60);
   };
 
-  const computedTrialCategory: Category | null = trialBirthDate
-    ? calculateCategory(trialBirthDate)
-    : null;
+  const computedTrialCategory: StudentCategory =
+    trialBirthDate && !trialCategoryManual
+      ? calculateCategory(trialBirthDate)
+      : trialCategory;
 
   const computedDirectCategory: Category | null = directBirthDate
     ? calculateCategory(directBirthDate)
     : null;
 
-  const handleTrialSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleExtractWhatsAppTrial = () => {
     if (readOnly) return;
-    if (!trialName.trim() || !trialBirthDate || !trialGuardian.trim()) {
-      onNotify('error', 'Preencha nome do aluno, data de nascimento e responsável.');
+    if (!trialWhatsappRawText.trim()) {
+      onNotify('info', 'Cole a mensagem do WhatsApp antes de extrair.');
       return;
     }
 
-    const category = calculateCategory(trialBirthDate);
+    const parsed = parseTrialWhatsAppText(trialWhatsappRawText);
+    if (parsed.matchedFields.length === 0) {
+      onNotify(
+        'info',
+        'Não foi possível identificar campos automáticos. Ajuste o texto ou preencha manualmente.',
+      );
+      return;
+    }
+
+    setTrialName(parsed.studentName);
+    setTrialBirthDate(parsed.birthDate);
+    if (parsed.category) {
+      setTrialCategory(parsed.category);
+      setTrialCategoryManual(true);
+    } else if (parsed.birthDate) {
+      setTrialCategory(calculateCategory(parsed.birthDate));
+      setTrialCategoryManual(false);
+    }
+    setTrialGuardian(parsed.guardianName);
+    setTrialWhatsapp(parsed.whatsapp);
+    if (parsed.scheduledDate) {
+      setTrialDate(parsed.scheduledDate);
+    }
+    if (parsed.scheduledTime) {
+      setTrialTime(parsed.scheduledTime);
+    }
+    setTrialNotes(parsed.notes);
+    setTrialExtractNotice({ fields: parsed.matchedFields });
+    setTrialEntryMode('manual');
+    onNotify('success', 'Dados extraídos! Confira os campos e clique em Agendar.');
+  };
+
+  const handleTrialSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (readOnly) return;
+    if (!trialName.trim()) {
+      onNotify('error', 'Preencha pelo menos o nome do aluno.');
+      return;
+    }
+
+    const category = computedTrialCategory;
+    const trimmedNotes = trialNotes.trim();
     const createdTrialPayload = {
       studentName: trialName.trim(),
       birthDate: trialBirthDate,
@@ -221,6 +274,7 @@ export function TabTrialsEnrollments({
       whatsapp: trialWhatsapp.trim(),
       scheduledDate: trialDate,
       scheduledTime: trialTime,
+      ...(trimmedNotes ? { notes: trimmedNotes } : {}),
     };
     onAddTrial(createdTrialPayload);
     setLastCreatedTrial({
@@ -230,12 +284,18 @@ export function TabTrialsEnrollments({
       whatsapp: createdTrialPayload.whatsapp,
       scheduledDate: createdTrialPayload.scheduledDate,
       scheduledTime: createdTrialPayload.scheduledTime,
+      notes: createdTrialPayload.notes,
     });
 
     setTrialName('');
     setTrialBirthDate('');
+    setTrialCategory('Sub 11');
+    setTrialCategoryManual(false);
     setTrialGuardian('');
     setTrialWhatsapp('');
+    setTrialNotes('');
+    setTrialWhatsappRawText('');
+    setTrialExtractNotice(null);
     onNotify('success', `Aula experimental agendada (${category}).`);
   };
 
@@ -275,7 +335,7 @@ export function TabTrialsEnrollments({
       settings.generalGroupLink?.trim() || getStudentGroupLink(settings, trial.category);
     const message = renderTemplate(settings.templates.trialConfirmation, {
       ALUNO: trial.studentName,
-      RESPONSAVEL: trial.guardianName,
+      RESPONSAVEL: trial.guardianName || 'Responsável',
       CATEGORIA: trial.category,
       DATA: formatDateBR(trial.scheduledDate),
       HORARIO: trial.scheduledTime || 'a combinar',
@@ -825,105 +885,235 @@ export function TabTrialsEnrollments({
           </div>
         </div>
 
-        {/* Formulário rápido */}
+        {/* Formulário rápido (Manual ou Colar do WhatsApp) */}
         <form
           onSubmit={handleTrialSubmit}
           className="border-b border-[#e2e8f0] bg-[#f8fafc] px-5 py-4"
         >
           <fieldset disabled={readOnly} className="disabled:opacity-65">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
-            <div className="lg:col-span-3">
-              <label className="block text-xs font-medium text-slate-600">
-                Nome do Aluno *
-              </label>
-              <input
-                type="text"
-                required
-                value={trialName}
-                onChange={(e) => setTrialName(e.target.value)}
-                placeholder="Nome completo"
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
-              />
+            {/* Alternador de Entrada */}
+            <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center rounded-md border border-slate-200 bg-white p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setTrialEntryMode('manual')}
+                  className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                    trialEntryMode === 'manual'
+                      ? 'bg-[#111827] text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Preenchimento Manual</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTrialEntryMode('whatsapp')}
+                  className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                    trialEntryMode === 'whatsapp'
+                      ? 'bg-[#b91c1c] text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <ClipboardPaste className="h-3.5 w-3.5" />
+                  <span>Colar do WhatsApp</span>
+                </button>
+              </div>
+              <span className="text-[11px] text-slate-500">
+                {trialEntryMode === 'whatsapp'
+                  ? 'Cole a mensagem enviada no grupo dos professores para preencher o formulário.'
+                  : 'Confira ou ajuste os campos antes de salvar o agendamento.'}
+              </span>
             </div>
 
-            <div className="lg:col-span-2">
-              <div className="flex items-center justify-between">
-                <label className="block text-xs font-medium text-slate-600">
-                  Nascimento *
-                </label>
-                {computedTrialCategory && (
-                  <span className="text-xs font-semibold text-[#b91c1c]">
-                    {computedTrialCategory}
-                  </span>
+            {trialEntryMode === 'whatsapp' ? (
+              <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3.5">
+                <textarea
+                  rows={4}
+                  value={trialWhatsappRawText}
+                  onChange={(e) => setTrialWhatsappRawText(e.target.value)}
+                  placeholder="Cole aqui a mensagem que você envia no grupo dos professores..."
+                  className="w-full rounded-md border border-slate-300 bg-[#f8fafc] px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] text-slate-500">
+                    Reconhece automaticamente: <strong>Aluno/Nome</strong>, <strong>Data/Dia</strong> (ex: 18/12, hoje, amanhã), <strong>Horário</strong> (18h, 18:30), <strong>Categoria/Sub</strong>, <strong>Resp/Tel</strong> e <strong>Observações</strong>.
+                  </p>
+                  <div className="flex items-center gap-2">
+                    {trialWhatsappRawText.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => setTrialWhatsappRawText('')}
+                        className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                      >
+                        Limpar
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleExtractWhatsAppTrial}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#b91c1c] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#991b1b] whitespace-nowrap"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>Extrair e Preencher</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div>
+                {trialExtractNotice && (
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-blue-200 bg-blue-50/90 px-3 py-2 text-xs text-blue-900">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="h-3.5 w-3.5 shrink-0 text-blue-700" />
+                      <span>
+                        <strong>Dados extraídos!</strong> Confira ou complete os campos ({trialExtractNotice.fields.join(', ')}) e clique em <strong>Salvar / Agendar</strong>.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setTrialExtractNotice(null)}
+                      aria-label="Fechar aviso de extração"
+                      className="rounded p-0.5 text-blue-700 hover:bg-blue-100"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 )}
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+                  <div className="lg:col-span-3">
+                    <label className="block text-xs font-medium text-slate-600">
+                      Nome do Aluno *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={trialName}
+                      onChange={(e) => setTrialName(e.target.value)}
+                      placeholder="Nome completo"
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                    />
+                  </div>
+
+                  <div className="lg:col-span-2">
+                    <label className="block text-xs font-medium text-slate-600">
+                      Nascimento
+                    </label>
+                    <input
+                      type="date"
+                      value={trialBirthDate}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setTrialBirthDate(val);
+                        if (val && !trialCategoryManual) {
+                          setTrialCategory(calculateCategory(val));
+                        }
+                      }}
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                    />
+                  </div>
+
+                  <div className="lg:col-span-2">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-xs font-medium text-slate-600">
+                        Categoria / Sub
+                      </label>
+                      {trialBirthDate && !trialCategoryManual && (
+                        <span className="text-[11px] font-medium text-[#b91c1c]">
+                          Auto
+                        </span>
+                      )}
+                    </div>
+                    <select
+                      aria-label="Categoria da aula experimental"
+                      value={computedTrialCategory}
+                      onChange={(e) => {
+                        setTrialCategory(e.target.value as StudentCategory);
+                        setTrialCategoryManual(true);
+                      }}
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                    >
+                      {STUDENT_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="lg:col-span-3">
+                    <label className="block text-xs font-medium text-slate-600">
+                      Responsável
+                    </label>
+                    <input
+                      type="text"
+                      value={trialGuardian}
+                      onChange={(e) => setTrialGuardian(e.target.value)}
+                      placeholder="Nome do responsável"
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                    />
+                  </div>
+
+                  <div className="lg:col-span-2">
+                    <label className="block text-xs font-medium text-slate-600">
+                      WhatsApp
+                    </label>
+                    <input
+                      type="text"
+                      value={trialWhatsapp}
+                      onChange={(e) => setTrialWhatsapp(e.target.value)}
+                      placeholder="(21) 99999-9999"
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                    />
+                  </div>
+
+                  <div className="lg:col-span-3">
+                    <label className="block text-xs font-medium text-slate-600">
+                      Data / Horário
+                    </label>
+                    <div className="mt-1 flex gap-1.5">
+                      <input
+                        type="date"
+                        value={trialDate}
+                        onChange={(e) => setTrialDate(e.target.value)}
+                        className="w-full min-w-0 rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs tabular-nums text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                      />
+                      <input
+                        type="time"
+                        value={trialTime}
+                        onChange={(e) => setTrialTime(e.target.value)}
+                        className="w-24 shrink-0 rounded-md border border-slate-300 bg-white px-2 py-2 text-xs tabular-nums text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-7">
+                    <label className="block text-xs font-medium text-slate-600">
+                      Observações
+                    </label>
+                    <input
+                      type="text"
+                      value={trialNotes}
+                      onChange={(e) => setTrialNotes(e.target.value)}
+                      placeholder="Ex.: Vai jogar na linha, trazendo chuteira, primeira vez..."
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                    />
+                  </div>
+
+                  <div className="flex items-end lg:col-span-2">
+                    <button
+                      type="submit"
+                      disabled={readOnly}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[#b91c1c] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[#991b1b] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+                    >
+                      <Plus className="h-4 w-4 shrink-0" />
+                      <span>Agendar</span>
+                    </button>
+                  </div>
+                </div>
               </div>
-              <input
-                type="date"
-                required
-                value={trialBirthDate}
-                onChange={(e) => setTrialBirthDate(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
-              />
-            </div>
-
-            <div className="lg:col-span-2">
-              <label className="block text-xs font-medium text-slate-600">
-                Responsável *
-              </label>
-              <input
-                type="text"
-                required
-                value={trialGuardian}
-                onChange={(e) => setTrialGuardian(e.target.value)}
-                placeholder="Nome do responsável"
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
-              />
-            </div>
-
-            <div className="lg:col-span-2">
-              <label className="block text-xs font-medium text-slate-600">
-                WhatsApp
-              </label>
-              <input
-                type="text"
-                value={trialWhatsapp}
-                onChange={(e) => setTrialWhatsapp(e.target.value)}
-                placeholder="(21) 99999-9999"
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
-              />
-            </div>
-
-            <div className="lg:col-span-2">
-              <label className="block text-xs font-medium text-slate-600">
-                Data / Horário
-              </label>
-              <div className="mt-1 flex gap-1.5">
-                <input
-                  type="date"
-                  value={trialDate}
-                  onChange={(e) => setTrialDate(e.target.value)}
-                  className="w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 py-2 text-xs tabular-nums text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
-                />
-                <input
-                  type="time"
-                  value={trialTime}
-                  onChange={(e) => setTrialTime(e.target.value)}
-                  className="w-24 shrink-0 rounded-md border border-slate-300 bg-white px-2 py-2 text-xs tabular-nums text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-end lg:col-span-1">
-              <button
-                type="submit"
-                disabled={readOnly}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[#b91c1c] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[#991b1b] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
-              >
-                <Plus className="h-4 w-4 shrink-0" />
-                <span>Agendar</span>
-              </button>
-            </div>
-          </div>
+            )}
           </fieldset>
 
           {!readOnly && lastCreatedTrial && (
@@ -991,13 +1181,24 @@ export function TabTrialsEnrollments({
                         </div>
                         <div className="mt-0.5 text-xs text-slate-500 tabular-nums">
                           <span className="font-medium text-slate-700">{trial.category}</span>
-                          <span aria-hidden="true"> · </span>
-                          <span>Nasc. {formatDateBR(trial.birthDate)}</span>
+                          {trial.birthDate && (
+                            <>
+                              <span aria-hidden="true"> · </span>
+                              <span>Nasc. {formatDateBR(trial.birthDate)}</span>
+                            </>
+                          )}
                         </div>
+                        {trial.notes && (
+                          <div className="mt-0.5 text-[11px] text-slate-500">
+                            Obs.: {trial.notes}
+                          </div>
+                        )}
                       </td>
 
                       <td className="px-4 py-3.5">
-                        <div className="text-slate-800">{trial.guardianName}</div>
+                        <div className="text-slate-800">
+                          {trial.guardianName || 'Responsável não informado'}
+                        </div>
                         <div className="mt-0.5 text-xs text-slate-500 tabular-nums">
                           {trial.whatsapp || 'Sem WhatsApp'}
                         </div>

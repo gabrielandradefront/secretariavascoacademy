@@ -543,3 +543,390 @@ export function buildGoogleCalendarTrialUrl(trial: {
   );
 }
 
+export interface ParsedTrialWhatsApp {
+  studentName: string;
+  birthDate: string;
+  category: StudentCategory | null;
+  guardianName: string;
+  whatsapp: string;
+  scheduledDate: string;
+  scheduledTime: string;
+  notes: string;
+  matchedFields: string[];
+}
+
+function extractCategoryFromLine(text: string): StudentCategory | null {
+  if (/\bturma\s+mista\b|\bmista\b/i.test(text)) {
+    return 'Turma Mista';
+  }
+  const subMatch = text.match(/\bsub[\s\-_.]*0?(\d{1,2})\b/i);
+  if (!subMatch) return null;
+  const age = Number(subMatch[1]);
+  if (age <= 5) return 'Sub 05';
+  if (age <= 7) return 'Sub 07';
+  if (age <= 9) return 'Sub 09';
+  if (age <= 11) return 'Sub 11';
+  if (age <= 13) return 'Sub 13';
+  if (age <= 15) return 'Sub 15';
+  if (age <= 17) return 'Sub 17';
+  return 'Sub 17';
+}
+
+function extractDateFromLine(text: string, refDate: Date): string {
+  if (/\bhoje\b/i.test(text)) {
+    return getTodayIso(refDate);
+  }
+  if (/\bamanh[ãa]\b/i.test(text)) {
+    return getTodayIso(new Date(refDate.getTime() + 86400000));
+  }
+
+  const fullMatch = text.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})\b/);
+  if (fullMatch) {
+    const day = Number(fullMatch[1]);
+    const month = Number(fullMatch[2]);
+    const year = Number(fullMatch[3]);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31 && year >= 1990 && year <= 2035) {
+      return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
+
+  const shortMatch = text.match(/\b(\d{1,2})[\/\-](\d{1,2})\b/);
+  if (shortMatch) {
+    const day = Number(shortMatch[1]);
+    const month = Number(shortMatch[2]);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      let year = refDate.getFullYear();
+      // Caso o mês já tenha passado no ano atual, assume o próximo ano
+      if (month - 1 < refDate.getMonth()) {
+        year += 1;
+      }
+      return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
+
+  return '';
+}
+
+function extractTimeFromLine(text: string): string {
+  // Captura intervalos de horário (ex: 17-18H, 17h-18h, 17:30-18:30, 17h às 18h) priorizando o horário de início
+  const rangeTime = text.match(
+    /\b([01]?\d|2[0-3])(?:\s*(?::|h)\s*([0-5]\d)|\s*h)?\s*(?:-|–|a|às|as)\s*(?:[01]?\d|2[0-3])(?:\s*(?::|h)\s*[0-5]\d|\s*h)\b/i,
+  );
+  if (rangeTime) {
+    const startHour = String(Number(rangeTime[1])).padStart(2, '0');
+    const startMin = rangeTime[2] ? rangeTime[2] : '00';
+    return `${startHour}:${startMin}`;
+  }
+
+  const fullTime = text.match(/\b([01]?\d|2[0-3])\s*(?::|h)\s*([0-5]\d)\b/i);
+  if (fullTime) {
+    return `${String(Number(fullTime[1])).padStart(2, '0')}:${fullTime[2]}`;
+  }
+
+  const hourOnly = text.match(/\b([01]?\d|2[0-3])\s*h(?:s|r|rs)?(?:\b|(?=\s|$|[.,;!)]))/i);
+  if (hourOnly) {
+    return `${String(Number(hourOnly[1])).padStart(2, '0')}:00`;
+  }
+  return '';
+}
+
+function extractPhoneFromLine(text: string): { formatted: string; rawMatch: string } | null {
+  const match = text.match(
+    /(?:\+?55\s*)?(?:\(?\d{2}\)?[\s.\-]*)?(?:9\d{4}|\d{4})[\s.\-]?\d{4}\b/,
+  );
+  if (!match) return null;
+  const digits = match[0].replace(/\D/g, '');
+  if (digits.length < 8) return null;
+  return {
+    formatted: formatPhoneDisplay(
+      digits.length === 13 && digits.startsWith('55') ? digits.slice(2) : digits,
+    ),
+    rawMatch: match[0],
+  };
+}
+
+export function parseTrialWhatsAppText(
+  rawText: string,
+  refDate: Date = new Date(),
+): ParsedTrialWhatsApp {
+  const sanitized = rawText
+    .replace(/[\u200B-\u200D\u2060\uFEFF]/g, '')
+    .replace(/\u00A0/g, ' ');
+  const lines = sanitized.split(/\r?\n/);
+  const consumed = new Set<number>();
+
+  let studentName = '';
+  let birthDate = '';
+  let category: StudentCategory | null = null;
+  let guardianName = '';
+  let whatsapp = '';
+  let scheduledDate = '';
+  let scheduledTime = '';
+  const explicitNotes: string[] = [];
+
+  const cleanLine = (line: string) =>
+    line
+      .replace(/[*_~`]/g, '')
+      .trim()
+      .replace(/^[^\p{L}\p{N}(+]+/u, '')
+      .trim();
+
+  // Passo 1: identificar campos com rótulos explícitos
+  lines.forEach((rawLine, idx) => {
+    const line = cleanLine(rawLine);
+    if (!line) {
+      consumed.add(idx);
+      return;
+    }
+
+    if (
+      /^(?:aula\s+experimental|experimental(?:\s+agendada)?|bom\s+dia|boa\s+tarde|boa\s+noite|ol[aá]|pessoal|professores|segue\s+(?:os\s+dados|o\s+agendamento|abaixo)?)[!.:,\s]*$/iu.test(
+        line,
+      )
+    ) {
+      consumed.add(idx);
+      return;
+    }
+
+    const nameMatch = line.match(
+      /^(?:nome\s+(?:do\s+)?(?:aluno|atleta)|aluno|atleta|nome)\s*[:\-–]\s*(.*)$/iu,
+    );
+    if (nameMatch) {
+      const val = nameMatch[1].trim();
+      if (val && !studentName) {
+        studentName = val;
+      }
+      consumed.add(idx);
+      return;
+    }
+
+    const birthMatch = line.match(
+      /^(?:data\s+de\s+nascimento|nascimento|nasc\.?|dn)\s*[:\-–]\s*(.*)$/iu,
+    );
+    if (birthMatch) {
+      const cleanedVal = birthMatch[1].replace(/^[\s\-–—]+/, '').trim();
+      const parsedBirth = extractDateFromLine(cleanedVal, refDate);
+      if (parsedBirth && !birthDate) {
+        birthDate = parsedBirth;
+      }
+      consumed.add(idx);
+      return;
+    }
+
+    const catMatch = line.match(/^(?:categoria|turma|sub)\s*[:\-–]\s*(.*)$/iu);
+    if (catMatch) {
+      const parsedCat = extractCategoryFromLine(catMatch[1]) ?? extractCategoryFromLine(line);
+      if (parsedCat && !category) {
+        category = parsedCat;
+      }
+      consumed.add(idx);
+      return;
+    }
+
+    const daysMatch = line.match(
+      /^(?:dias(?:\s+e\s+hor[aá]rios?)?|dias\/hor[aá]rios?|hor[aá]rios?\s+e\s+dias)\s*[:\-–]\s*(.*)$/iu,
+    );
+    if (daysMatch) {
+      const val = daysMatch[1].trim();
+      if (val) {
+        const parsedTime = extractTimeFromLine(val);
+        if (parsedTime && !scheduledTime) {
+          scheduledTime = parsedTime;
+        }
+        explicitNotes.push(`Dias: ${val}`);
+      }
+      consumed.add(idx);
+      return;
+    }
+
+    const dateMatch = line.match(/^(?:data(?:\s+da\s+aula)?|dia)\s*[:\-–]\s*(.*)$/iu);
+    if (dateMatch) {
+      const val = dateMatch[1].trim();
+      if (val) {
+        const parsedDate = extractDateFromLine(val, refDate);
+        const parsedTime = extractTimeFromLine(val);
+        if (parsedDate && !scheduledDate) scheduledDate = parsedDate;
+        if (parsedTime && !scheduledTime) scheduledTime = parsedTime;
+      }
+      consumed.add(idx);
+      return;
+    }
+
+    const timeMatch = line.match(/^(?:hor[aá]rio|hora)\s*[:\-–]\s*(.*)$/iu);
+    if (timeMatch) {
+      const parsedTime = extractTimeFromLine(timeMatch[1]);
+      if (parsedTime && !scheduledTime) {
+        scheduledTime = parsedTime;
+      }
+      consumed.add(idx);
+      return;
+    }
+
+    const guardianMatch = line.match(
+      /^(?:respons[aá]vel|resp\.?|pai|m[aã]e|tutor)\s*[:\-–]\s*(.*)$/iu,
+    );
+    if (guardianMatch) {
+      let val = guardianMatch[1].trim();
+      const inlinePhone = extractPhoneFromLine(val);
+      if (inlinePhone) {
+        if (!whatsapp) whatsapp = inlinePhone.formatted;
+        val = val
+          .replace(inlinePhone.rawMatch, '')
+          .replace(/[\s\-–·,/()]+$/g, '')
+          .replace(/^[\s\-–·,/()]+/g, '')
+          .trim();
+      }
+      if (val && !guardianName) guardianName = val;
+      consumed.add(idx);
+      return;
+    }
+
+    const phoneMatch = line.match(
+      /^(?:telefone|tel\.?|whatsapp|whats|wpp|zap|contato|celular|cel\.?)\s*[:\-–]\s*(.*)$/iu,
+    );
+    if (phoneMatch) {
+      const val = phoneMatch[1].trim();
+      const extracted = extractPhoneFromLine(val);
+      if (extracted && !whatsapp) {
+        whatsapp = extracted.formatted;
+      } else if (val && !whatsapp) {
+        whatsapp = val;
+      }
+      consumed.add(idx);
+      return;
+    }
+
+    const obsMatch = line.match(
+      /^(?:observa[cç][õo]es|observa[cç][aã]o|obs\.?)\s*[:\-–]\s*(.*)$/iu,
+    );
+    if (obsMatch) {
+      let remainingObs = obsMatch[1].trim();
+      if (remainingObs) {
+        const inlinePhone = extractPhoneFromLine(remainingObs);
+        if (inlinePhone) {
+          if (!whatsapp) whatsapp = inlinePhone.formatted;
+          remainingObs = remainingObs.replace(inlinePhone.rawMatch, '').trim();
+        }
+
+        const parenMatch = remainingObs.match(/\(([^)]+)\)/);
+        if (parenMatch) {
+          const parenText = parenMatch[1].trim();
+          const isNumericOnly = /^\d+$/.test(parenText.replace(/\D/g, '')) && !/[a-zA-ZÀ-ÿ]/.test(parenText);
+          if (parenText && !isNumericOnly && !guardianName) {
+            guardianName = parenText;
+            remainingObs = remainingObs.replace(parenMatch[0], '').trim();
+          }
+        }
+
+        const leftoverObs = remainingObs.replace(/^[\s\-–—·,.;:/]+|[\s\-–—·,.;:/]+$/g, '').trim();
+        if (leftoverObs && !/^[-–—]+$/.test(leftoverObs)) {
+          explicitNotes.push(leftoverObs);
+        }
+      }
+      consumed.add(idx);
+      return;
+    }
+
+    const resultMatch = line.match(/^resultado\s*[:\-–]\s*(.*)$/iu);
+    if (resultMatch) {
+      const val = resultMatch[1].replace(/^[\s\-–—]+|[\s\-–—]+$/g, '').trim();
+      if (val) {
+        explicitNotes.push(`Resultado: ${val}`);
+      }
+      consumed.add(idx);
+    }
+  });
+
+  // Passo 2: varrer linhas não consumidas para capturar categoria, data, horário e telefone soltos
+  const leftoverNotes: string[] = [];
+
+  lines.forEach((rawLine, idx) => {
+    if (consumed.has(idx)) return;
+    let working = cleanLine(rawLine);
+    if (!working) return;
+
+    if (!category) {
+      const inlineCat = extractCategoryFromLine(working);
+      if (inlineCat) {
+        category = inlineCat;
+        working = working
+          .replace(/\bturma\s+mista\b/gi, '')
+          .replace(/\bsub[\s\-_.]*0?\d{1,2}\b/gi, '');
+      }
+    }
+
+    if (!whatsapp) {
+      const inlinePhone = extractPhoneFromLine(working);
+      if (inlinePhone) {
+        whatsapp = inlinePhone.formatted;
+        working = working.replace(inlinePhone.rawMatch, '');
+      }
+    }
+
+    if (!scheduledTime) {
+      const inlineTime = extractTimeFromLine(working);
+      if (inlineTime) {
+        scheduledTime = inlineTime;
+        working = working
+          .replace(
+            /\b([01]?\d|2[0-3])(?:\s*(?::|h)\s*([0-5]\d)|\s*h)?\s*(?:-|–|a|às|as)\s*(?:[01]?\d|2[0-3])(?:\s*(?::|h)\s*[0-5]\d|\s*h)\b/gi,
+            '',
+          )
+          .replace(/\b([01]?\d|2[0-3])\s*(?::|h)\s*([0-5]\d)\b/gi, '')
+          .replace(/\b([01]?\d|2[0-3])\s*h(?:s|r|rs)?(?:\b|(?=\s|$|[.,;!)]))/gi, '');
+      }
+    }
+
+    if (!scheduledDate) {
+      const inlineDate = extractDateFromLine(working, refDate);
+      if (inlineDate) {
+        scheduledDate = inlineDate;
+        working = working
+          .replace(/\b(?:hoje|amanh[ãa])\b/gi, '')
+          .replace(/\b\d{1,2}[\/\-]\d{1,2}(?:[\/\-]\d{4})?\b/g, '');
+      }
+    }
+
+    const residual = working
+      .replace(
+        /\b(?:aula\s+experimental|experimental|dia|data|hor[aá]rio|hora|categoria|turma|às|as|para|no|na|em)\b/gi,
+        '',
+      )
+      .replace(/[\s\-–—·,.:;/()]+/g, ' ')
+      .trim();
+
+    if (residual.length >= 2) {
+      leftoverNotes.push(cleanLine(rawLine));
+    }
+  });
+
+  if (!category && birthDate) {
+    category = calculateCategory(birthDate);
+  }
+
+  const notes = [...explicitNotes, ...leftoverNotes].join(' | ').trim();
+
+  const matchedFields: string[] = [];
+  if (studentName) matchedFields.push('Aluno');
+  if (category) matchedFields.push('Categoria');
+  if (scheduledDate) matchedFields.push('Data');
+  if (scheduledTime) matchedFields.push('Horário');
+  if (guardianName) matchedFields.push('Responsável');
+  if (whatsapp) matchedFields.push('WhatsApp');
+  if (birthDate) matchedFields.push('Nascimento');
+  if (notes) matchedFields.push('Observações');
+
+  return {
+    studentName,
+    birthDate,
+    category,
+    guardianName,
+    whatsapp,
+    scheduledDate,
+    scheduledTime,
+    notes,
+    matchedFields,
+  };
+}
+
+

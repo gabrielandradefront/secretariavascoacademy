@@ -126,12 +126,13 @@ export interface ChampionshipAthleteUpdate {
 export interface TrialClass {
   id: string;
   studentName: string;
-  birthDate: string; // YYYY-MM-DD
-  category: Category;
+  birthDate: string; // YYYY-MM-DD (opcional se categoria já informada)
+  category: StudentCategory;
   guardianName: string;
   whatsapp: string;
   scheduledDate: string; // YYYY-MM-DD
   scheduledTime: string; // HH:MM
+  notes?: string;
   status: TrialStatus;
   convertedStudentId?: string;
   createdAt: string;
