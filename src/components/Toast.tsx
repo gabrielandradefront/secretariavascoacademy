@@ -1,4 +1,5 @@
 import { CheckCircle2, AlertCircle, X, MessageCircle } from 'lucide-react';
+import { sanitizeExternalHttpUrl } from '../utils/templates';
 
 export interface ToastAction {
   label: string;
@@ -22,6 +23,9 @@ export function Toast({ toast, onDismiss }: ToastProps) {
   if (!toast) return null;
 
   const isError = toast.type === 'error';
+  const safeHref = toast.action?.href
+    ? sanitizeExternalHttpUrl(toast.action.href)
+    : undefined;
 
   return (
     <div
@@ -45,9 +49,9 @@ export function Toast({ toast, onDismiss }: ToastProps) {
           <p className="leading-snug">{toast.text}</p>
           {toast.action && (
             <div>
-              {toast.action.href ? (
+              {safeHref ? (
                 <a
-                  href={toast.action.href}
+                  href={safeHref}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={onDismiss}

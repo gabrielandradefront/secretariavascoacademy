@@ -214,6 +214,21 @@ export function getBirthdaysForMonth(
   return entries.sort((a, b) => a.day - b.day || a.name.localeCompare(b.name));
 }
 
+export function sanitizeExternalHttpUrl(rawUrl?: string | null): string | undefined {
+  if (!rawUrl || typeof rawUrl !== 'string') return undefined;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function buildWhatsAppUrl(phone: string, message: string): string | null {
   const digits = phone.replace(/\D/g, '');
   if (digits.length < 8) return null;

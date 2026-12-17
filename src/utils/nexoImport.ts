@@ -326,12 +326,23 @@ function findMatchingStaff(
   );
 }
 
+const MAX_IMPORT_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_IMPORT_ROWS = 20_000;
+const ALLOWED_IMPORT_EXTENSIONS = ['.csv', '.txt', '.xlsx', '.xls'];
+
 export async function parseNexoControlFile(
   file: File,
   existingStudents: Student[],
   existingStaff: StaffMember[] = [],
 ): Promise<NexoImportPreview> {
   const lowerName = file.name.toLowerCase();
+  if (!ALLOWED_IMPORT_EXTENSIONS.some((ext) => lowerName.endsWith(ext))) {
+    throw new Error('Formato não suportado. Selecione um arquivo .csv, .txt, .xlsx ou .xls.');
+  }
+  if (file.size > MAX_IMPORT_FILE_BYTES) {
+    throw new Error('Arquivo muito grande (limite máximo de 10 MB para importação).');
+  }
+
   let matrix: unknown[][] = [];
 
   if (lowerName.endsWith('.csv') || lowerName.endsWith('.txt')) {
@@ -343,7 +354,14 @@ export async function parseNexoControlFile(
     matrix = parseCsvText(text);
   } else {
     const buffer = await file.arrayBuffer();
-    const workbook = XLSX.read(buffer, { type: 'array', cellDates: false });
+    const workbook = XLSX.read(buffer, {
+      type: 'array',
+      cellDates: false,
+      cellFormula: false,
+      cellHTML: false,
+      cellStyles: false,
+      cellNF: false,
+    });
     const firstSheetName = workbook.SheetNames[0];
     if (!firstSheetName) {
       throw new Error('Planilha sem abas legíveis.');
@@ -355,6 +373,10 @@ export async function parseNexoControlFile(
   const nonEmptyRows = matrix.filter(
     (row) => Array.isArray(row) && row.some((cell) => String(cell ?? '').trim() !== ''),
   );
+
+  if (nonEmptyRows.length > MAX_IMPORT_ROWS) {
+    throw new Error(`Planilha excede o limite de ${MAX_IMPORT_ROWS} linhas.`);
+  }
 
   if (nonEmptyRows.length < 2) {
     throw new Error('O arquivo precisa conter linha de cabeçalho e ao menos 1 aluno.');

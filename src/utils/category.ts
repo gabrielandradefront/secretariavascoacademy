@@ -650,6 +650,7 @@ export function parseTrialWhatsAppText(
   refDate: Date = new Date(),
 ): ParsedTrialWhatsApp {
   const sanitized = rawText
+    .slice(0, 20_000)
     .replace(/[\u200B-\u200D\u2060\uFEFF]/g, '')
     .replace(/\u00A0/g, ' ');
   const lines = sanitized.split(/\r?\n/);

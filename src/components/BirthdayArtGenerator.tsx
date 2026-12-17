@@ -617,8 +617,14 @@ export function BirthdayArtGenerator({
     e.target.value = '';
     if (!file || readOnly) return;
 
-    if (!file.type.startsWith('image/')) {
-      onNotify('error', 'Selecione uma imagem .PNG ou .JPG válida.');
+    const allowedImageTypes = new Set(['image/png', 'image/jpeg', 'image/webp']);
+    if (!allowedImageTypes.has(file.type)) {
+      onNotify('error', 'Selecione uma imagem .PNG, .JPG ou .WEBP válida.');
+      return;
+    }
+
+    if (file.size > 15 * 1024 * 1024) {
+      onNotify('error', 'A imagem selecionada excede o limite de 15 MB.');
       return;
     }
 

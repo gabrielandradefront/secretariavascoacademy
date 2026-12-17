@@ -370,6 +370,10 @@ export default function App() {
 
   const handleRestoreBackup = (file: File) => {
     if (guardReadOnly()) return;
+    if (file.size > 10 * 1024 * 1024) {
+      notify('error', 'O arquivo de backup excede o limite máximo de 10 MB.');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       try {
