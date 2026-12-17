@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Copy,
   UserPlus,
@@ -15,6 +15,7 @@ import {
   Calendar,
   AlertCircle,
   Clock,
+  RotateCcw,
   X,
 } from 'lucide-react';
 import {
@@ -72,6 +73,7 @@ interface TabTrialsEnrollmentsProps {
   ) => void;
   onMarkStudentDocsOk: (studentId: string) => void;
   onMarkAllDocsOk: (studentIds: string[]) => void;
+  onResetDocsBatch: (studentIds: string[], scope: 'exams_only' | 'all_docs') => void;
   onUpdateStudentCategory: (studentId: string, category: StudentCategory) => void;
   onDeleteStudent: (studentId: string) => void;
   onOpenUniformForStudent: (prefill: UniformPrefill) => void;
@@ -108,6 +110,7 @@ export function TabTrialsEnrollments({
   onUpdateDocumentIssuedDate,
   onMarkStudentDocsOk,
   onMarkAllDocsOk,
+  onResetDocsBatch,
   onUpdateStudentCategory,
   onDeleteStudent,
   onOpenUniformForStudent,
@@ -141,7 +144,30 @@ export function TabTrialsEnrollments({
   const [expandedDocs, setExpandedDocs] = useState<Record<string, boolean>>({});
   const [highlightedStudentId, setHighlightedStudentId] = useState<string | null>(null);
   const [confirmDeleteStudentId, setConfirmDeleteStudentId] = useState<string | null>(null);
+  const [showResetBatchMenu, setShowResetBatchMenu] = useState(false);
+  const resetBatchMenuRef = useRef<HTMLDivElement | null>(null);
   const dateInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  useEffect(() => {
+    if (!showResetBatchMenu) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        resetBatchMenuRef.current &&
+        !resetBatchMenuRef.current.contains(e.target as Node)
+      ) {
+        setShowResetBatchMenu(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowResetBatchMenu(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [showResetBatchMenu]);
 
   const focusValidityDateInput = (studentId: string, docKey: ValidityDocumentKey) => {
     setExpandedDocs((prev) => ({ ...prev, [studentId]: true }));
@@ -368,6 +394,36 @@ export function TabTrialsEnrollments({
         .map((s) => s.id),
     [filteredStudents],
   );
+
+  const allActiveStudentIds = useMemo(
+    () => students.filter((s) => s.nexoStatus === 'Ativo').map((s) => s.id),
+    [students],
+  );
+
+  const batchResetTargetIds = useMemo(() => {
+    const filteredActive = filteredStudents
+      .filter((s) => s.nexoStatus === 'Ativo')
+      .map((s) => s.id);
+    if (filteredActive.length > 0) return filteredActive;
+    return allActiveStudentIds;
+  }, [filteredStudents, allActiveStudentIds]);
+
+  const handleBatchResetClick = (scope: 'exams_only' | 'all_docs') => {
+    setShowResetBatchMenu(false);
+    if (readOnly) return;
+    if (batchResetTargetIds.length === 0) {
+      onNotify('info', 'Nenhum aluno ativo encontrado para alterar documentos.');
+      return;
+    }
+
+    const confirmMessage =
+      scope === 'exams_only'
+        ? `Desmarcar APENAS os Exames Médicos (Atestado Médico e Laudo, limpando datas de emissão) para ${batchResetTargetIds.length} aluno(s) ativo(s)?\n\nNenhum cadastro de aluno, categoria, telefone, uniforme ou campeonato será apagado.`
+        : `Desmarcar TODOS os ${DOCUMENT_ITEMS.length} documentos e exames (e limpar datas de emissão) para ${batchResetTargetIds.length} aluno(s) ativo(s), voltando tudo para pendente?\n\nNenhum cadastro de aluno, categoria, telefone, uniforme ou campeonato será apagado.`;
+
+    if (!window.confirm(confirmMessage)) return;
+    onResetDocsBatch(batchResetTargetIds, scope);
+  };
 
   const summaryStats = useMemo(() => {
     const activeTrials = trials.filter((t) => t.status === 'Agendada' || t.status === 'Compareceu').length;
@@ -1205,20 +1261,99 @@ export function TabTrialsEnrollments({
               </span>
             </button>
 
-            {!readOnly && filteredStudentsPendingDocsIds.length > 0 && (
-              <button
-                type="button"
-                onClick={() => onMarkAllDocsOk(filteredStudentsPendingDocsIds)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-800 transition-colors hover:border-emerald-300 hover:bg-emerald-100 whitespace-nowrap"
-                title={`Marcar todos os ${DOCUMENT_ITEMS.length} documentos como entregues para os alunos exibidos`}
-              >
-                <CheckCheck className="h-3.5 w-3.5 text-emerald-700" />
-                <span>
-                  Marcar todos como Docs OK ({filteredStudentsPendingDocsIds.length})
-                </span>
-              </button>
-            )}
           </div>
+
+          {/* Barra discreta de ações em lote (sempre visível para a secretaria) */}
+          {!readOnly && (
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 bg-[#f8fafc] -mx-4 mt-3 -mb-3 px-4 py-2.5 rounded-b-lg">
+              <div className="text-xs text-slate-500 tabular-nums">
+                <strong className="font-semibold text-slate-700">Ações em lote (Docs &amp; Exames):</strong>{' '}
+                {filteredStudentsPendingDocsIds.length > 0
+                  ? `${filteredStudentsPendingDocsIds.length} pendente(s) nos filtros atuais`
+                  : 'Todos os exibidos estão com dossiê OK'}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={filteredStudentsPendingDocsIds.length === 0}
+                  onClick={() => onMarkAllDocsOk(filteredStudentsPendingDocsIds)}
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                    filteredStudentsPendingDocsIds.length > 0
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:border-emerald-300 hover:bg-emerald-100'
+                      : 'border-slate-200 bg-white text-slate-400 cursor-not-allowed'
+                  }`}
+                  title={
+                    filteredStudentsPendingDocsIds.length > 0
+                      ? `Marcar todos os ${DOCUMENT_ITEMS.length} documentos como entregues para os alunos exibidos`
+                      : 'Todos os alunos exibidos já estão com documentos marcados como OK'
+                  }
+                >
+                  <CheckCheck className="h-3.5 w-3.5" />
+                  <span>
+                    {filteredStudentsPendingDocsIds.length > 0
+                      ? `Marcar todos como Docs OK (${filteredStudentsPendingDocsIds.length})`
+                      : 'Todos com Docs OK'}
+                  </span>
+                </button>
+
+                <div ref={resetBatchMenuRef} className="relative">
+                  <button
+                    type="button"
+                    disabled={batchResetTargetIds.length === 0}
+                    onClick={() => setShowResetBatchMenu((v) => !v)}
+                    aria-expanded={showResetBatchMenu}
+                    aria-haspopup="menu"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-900 disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap"
+                    title="Reverter marcação em lote de documentos ou exames sem apagar os alunos"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5 text-slate-500" />
+                    <span>Desmarcar Todos como Pendentes</span>
+                    <ChevronDown className="h-3 w-3 text-slate-400" />
+                  </button>
+
+                  {showResetBatchMenu && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 z-30 mt-1.5 w-80 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg"
+                    >
+                      <div className="px-2.5 py-1.5 text-[11px] font-medium text-slate-500">
+                        Escolha o que deseja resetar ({batchResetTargetIds.length} aluno
+                        {batchResetTargetIds.length === 1 ? '' : 's'} ativo
+                        {batchResetTargetIds.length === 1 ? '' : 's'}):
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleBatchResetClick('exams_only')}
+                        className="w-full rounded-md px-2.5 py-2 text-left transition-colors hover:bg-amber-50"
+                      >
+                        <div className="text-xs font-semibold text-slate-900">
+                          Apenas Exames Médicos (Atestado e Laudo)
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-slate-500">
+                          Desmarca Atestado Médico e Laudo e limpa as datas de emissão. Mantém os demais documentos.
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleBatchResetClick('all_docs')}
+                        className="mt-1 w-full rounded-md px-2.5 py-2 text-left transition-colors hover:bg-red-50"
+                      >
+                        <div className="text-xs font-semibold text-red-800">
+                          Todos os Documentos e Exames ({DOCUMENT_ITEMS.length} itens)
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-slate-500">
+                          Reverte todo o checklist de documentos para pendente sem apagar nenhum aluno.
+                        </div>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Lista de cards de alunos matriculados */}
@@ -1603,10 +1738,28 @@ export function TabTrialsEnrollments({
                           </button>
                         </div>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
-                          <Check className="h-3.5 w-3.5" />
-                          <span>Dossiê completo</span>
-                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+                            <Check className="h-3.5 w-3.5" />
+                            <span>Dossiê completo</span>
+                          </span>
+                          {!readOnly && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedDocs((prev) => ({
+                                  ...prev,
+                                  [student.id]: !prev[student.id],
+                                }))
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 whitespace-nowrap"
+                              title="Abrir checklist para desmarcar documentos ou exames manualmente"
+                            >
+                              <RotateCcw className="h-3 w-3 text-slate-500" />
+                              <span>{isDocsOpen ? 'Ocultar Docs' : 'Editar / Desmarcar'}</span>
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
 

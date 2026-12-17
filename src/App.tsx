@@ -632,6 +632,10 @@ export default function App() {
               },
             };
           }
+        } else if (!nextChecked && isValidityDocumentKey(docKey) && s.documentValidity?.[docKey]) {
+          const updatedValidity = { ...(s.documentValidity ?? {}) };
+          delete updatedValidity[docKey];
+          nextValidity = updatedValidity;
         }
 
         return {
@@ -743,6 +747,53 @@ export default function App() {
     notify(
       'success',
       `Documentação regularizada (${DOCUMENT_ITEMS.length}/${DOCUMENT_ITEMS.length} OK) para ${studentIds.length} aluno(s).`,
+    );
+  };
+
+  const handleResetDocsBatch = (
+    studentIds: string[],
+    scope: 'exams_only' | 'all_docs',
+  ) => {
+    if (guardReadOnly()) return;
+    if (studentIds.length === 0) return;
+    const targetSet = new Set(studentIds);
+    const now = new Date().toISOString();
+
+    setData((prev) => ({
+      ...prev,
+      students: prev.students.map((s) => {
+        if (!targetSet.has(s.id)) return s;
+
+        if (scope === 'exams_only') {
+          const nextValidity: DocumentValidityMap = { ...(s.documentValidity ?? {}) };
+          delete nextValidity.atestadoMedico;
+          delete nextValidity.laudo;
+          return {
+            ...s,
+            documents: {
+              ...s.documents,
+              atestadoMedico: false,
+              laudo: false,
+            },
+            documentValidity: nextValidity,
+            updatedAt: now,
+          };
+        }
+
+        return {
+          ...s,
+          documents: createEmptyDocuments(),
+          documentValidity: {},
+          updatedAt: now,
+        };
+      }),
+    }));
+
+    notify(
+      'info',
+      scope === 'exams_only'
+        ? `Exames médicos (Atestado e Laudo) desmarcados para ${studentIds.length} aluno(s) ativo(s).`
+        : `Todos os ${DOCUMENT_ITEMS.length} documentos e exames desmarcados como pendentes para ${studentIds.length} aluno(s) ativo(s).`,
     );
   };
 
@@ -1280,6 +1331,7 @@ export default function App() {
             onUpdateDocumentIssuedDate={handleUpdateDocumentIssuedDate}
             onMarkStudentDocsOk={handleMarkStudentDocsOk}
             onMarkAllDocsOk={handleMarkAllDocsOk}
+            onResetDocsBatch={handleResetDocsBatch}
             onUpdateStudentCategory={(studentId, category) =>
               handleMoveStudentCategory(studentId, category, { showWhatsAppPrompt: true })
             }
