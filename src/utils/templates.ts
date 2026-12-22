@@ -237,6 +237,15 @@ export function buildWhatsAppUrl(phone: string, message: string): string | null 
   return `https://wa.me/${fullNumber}?text=${encodeURIComponent(message)}`;
 }
 
+export function buildTrialMissedRescheduleMessage(trial: {
+  studentName: string;
+  guardianName: string;
+  category: StudentCategory;
+}): string {
+  const guardian = trial.guardianName?.trim() || 'responsável';
+  return `Olá, ${guardian}! Tudo bem? Sentimos a falta do(a) ${trial.studentName} na aula experimental de hoje na Vasco Academy Bangu! Sabemos que imprevistos acontecem. Quer que eu já reserve uma nova data nesta semana para ele(a) conhecer o nosso treino e a turma ${trial.category}?`;
+}
+
 export function buildBirthdayWishMessage(entry: BirthdayEntry): string {
   if (entry.isStaff) {
     const cleanName = entry.name.replace(/^prof\.?\s+/i, '').trim() || entry.name;

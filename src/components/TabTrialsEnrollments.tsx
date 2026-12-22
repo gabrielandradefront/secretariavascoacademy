@@ -18,6 +18,7 @@ import {
   Sparkles,
   AlertCircle,
   Clock,
+  MessageCircle,
   RotateCcw,
   Users,
   X,
@@ -51,7 +52,12 @@ import {
   isValidityDocumentKey,
   parseTrialWhatsAppText,
 } from '../utils/category';
-import { copyToClipboard, renderTemplate } from '../utils/templates';
+import {
+  buildTrialMissedRescheduleMessage,
+  buildWhatsAppUrl,
+  copyToClipboard,
+  renderTemplate,
+} from '../utils/templates';
 
 export interface TrialsNavRequest {
   nonce: number;
@@ -374,6 +380,19 @@ export function TabTrialsEnrollments({
     }
   };
 
+  const handleCopyMissedTrialMessage = async (trial: TrialClass) => {
+    const message = buildTrialMissedRescheduleMessage(trial);
+    const ok = await copyToClipboard(message);
+    if (ok) {
+      onNotify(
+        'info',
+        `Sem telefone cadastrado — mensagem de falta/reagendamento de ${trial.studentName} copiada para colar no WhatsApp.`,
+      );
+    } else {
+      onNotify('error', 'Não foi possível copiar a mensagem automaticamente.');
+    }
+  };
+
   const handleConvert = (trial: TrialClass) => {
     const created = onConvertTrialToEnrollment(trial.id);
     if (created) {
@@ -680,7 +699,7 @@ export function TabTrialsEnrollments({
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  {status}
+                  {status === 'Faltou' ? 'Faltou / Reagendar' : status}
                 </button>
               ))}
             </div>
@@ -725,7 +744,7 @@ export function TabTrialsEnrollments({
                                   : 'border-slate-200 bg-slate-50 text-slate-700'
                           }`}
                         >
-                          {trial.status}
+                          {trial.status === 'Faltou' ? 'Faltou / Reagendar' : trial.status}
                         </span>
                       </td>
                     </tr>
@@ -902,7 +921,7 @@ export function TabTrialsEnrollments({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {status}
+                {status === 'Faltou' ? 'Faltou / Reagendar' : status}
               </button>
             ))}
           </div>
@@ -1194,6 +1213,13 @@ export function TabTrialsEnrollments({
               <tbody className="divide-y divide-slate-100">
                 {filteredTrials.map((trial) => {
                   const isEnrolled = trial.status === 'Matriculado';
+                  const isMissed = trial.status === 'Faltou';
+                  const missedWaUrl = isMissed
+                    ? buildWhatsAppUrl(
+                        trial.whatsapp,
+                        buildTrialMissedRescheduleMessage(trial),
+                      )
+                    : null;
                   return (
                     <tr
                       key={trial.id}
@@ -1257,7 +1283,7 @@ export function TabTrialsEnrollments({
                         >
                           {TRIAL_STATUSES.map((st) => (
                             <option key={st} value={st}>
-                              {st}
+                              {st === 'Faltou' ? 'Faltou / Reagendar' : st}
                             </option>
                           ))}
                         </select>
@@ -1265,6 +1291,30 @@ export function TabTrialsEnrollments({
 
                       <td className="px-5 py-3.5">
                         <div className="flex items-center justify-end gap-2">
+                          {isMissed &&
+                            (missedWaUrl ? (
+                              <a
+                                href={missedWaUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Enviar mensagem de falta/reagendamento"
+                                aria-label={`Enviar mensagem de falta/reagendamento no WhatsApp para ${trial.studentName}`}
+                                className="inline-flex items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 p-1.5 text-emerald-700 transition-colors hover:border-emerald-300 hover:bg-emerald-100"
+                              >
+                                <MessageCircle className="h-4 w-4" />
+                              </a>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => void handleCopyMissedTrialMessage(trial)}
+                                title="Enviar mensagem de falta/reagendamento (sem telefone — copiar texto)"
+                                aria-label={`Copiar mensagem de falta/reagendamento para ${trial.studentName}`}
+                                className="inline-flex items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 p-1.5 text-emerald-700 transition-colors hover:border-emerald-300 hover:bg-emerald-100"
+                              >
+                                <MessageCircle className="h-4 w-4" />
+                              </button>
+                            ))}
+
                           {!readOnly && (
                             <a
                               href={buildGoogleCalendarTrialUrl(trial)}
