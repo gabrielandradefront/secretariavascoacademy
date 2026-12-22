@@ -452,6 +452,12 @@ export function hydrateData(raw: Partial<AcademyData> | null | undefined): Acade
   return {
     schemaVersion: typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 1,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
+    ...(typeof raw.lastUpdatedBy === 'string'
+      ? { lastUpdatedBy: raw.lastUpdatedBy }
+      : {}),
+    ...(typeof raw.lastUpdatedAt === 'number' && Number.isFinite(raw.lastUpdatedAt)
+      ? { lastUpdatedAt: raw.lastUpdatedAt }
+      : {}),
     trials: Array.isArray(raw.trials)
       ? raw.trials.map(normalizeTrial).filter((t): t is TrialClass => t !== null)
       : [],

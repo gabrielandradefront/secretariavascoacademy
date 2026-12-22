@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   Trash2,
   PackageCheck,
+  Shirt,
   X,
 } from 'lucide-react';
 import {
@@ -295,11 +296,14 @@ export function TabUniforms({
       <div className="space-y-8">
         {/* 1. Resumo Consolidado por Item e Tamanho */}
         <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                1. Resumo Consolidado de Uniformes em Aberto
-              </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+            <div className="border-l-4 border-[#0F172A] pl-3">
+              <div className="flex items-center gap-2">
+                <Shirt className="h-4 w-4 shrink-0 text-slate-600" />
+                <h2 className="text-lg font-bold tracking-tight text-slate-900">
+                  1. Resumo Consolidado de Uniformes em Aberto
+                </h2>
+              </div>
               <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
                 {openOrdersCount} pedido(s) aguardando envio, fornecedor ou retirada · {arrivedCount} pronto(s) para entrega
               </p>
@@ -345,11 +349,14 @@ export function TabUniforms({
 
         {/* 2. Lista de Pedidos em Andamento (Somente Leitura) */}
         <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                2. Pedidos em Andamento
-              </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+            <div className="border-l-4 border-[#C8102E] pl-3">
+              <div className="flex items-center gap-2">
+                <PackageCheck className="h-4 w-4 shrink-0 text-[#C8102E]" />
+                <h2 className="text-lg font-bold tracking-tight text-slate-900">
+                  2. Pedidos em Andamento
+                </h2>
+              </div>
               <p className="mt-0.5 text-xs text-slate-500">
                 Acompanhamento de pagamento e entrega dos uniformes solicitados.
               </p>
@@ -455,11 +462,14 @@ export function TabUniforms({
     <div className="space-y-8">
       {/* GERADOR DE PEDIDO DA QUINTA-FEIRA */}
       <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-5 py-4">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Gerador de Pedido da Quinta-Feira
-            </h2>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-6 py-4">
+          <div className="border-l-4 border-[#C8102E] pl-3">
+            <div className="flex items-center gap-2">
+              <PackageCheck className="h-4 w-4 shrink-0 text-[#C8102E]" />
+              <h2 className="text-lg font-bold tracking-tight text-slate-900">
+                Gerador de Pedido da Quinta-Feira
+              </h2>
+            </div>
             <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
               {thursdayCount} item(ns) aguardando na Fila Quinta · {arrivedCount} pronto(s) para retirada
             </p>
@@ -535,11 +545,14 @@ export function TabUniforms({
 
       {/* FORMULÁRIO DE CADASTRO DE PEDIDO */}
       <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Novo Pedido de Uniforme
-            </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+          <div className="border-l-4 border-[#0F172A] pl-3">
+            <div className="flex items-center gap-2">
+              <Shirt className="h-4 w-4 shrink-0 text-slate-600" />
+              <h2 className="text-lg font-bold tracking-tight text-slate-900">
+                Novo Pedido de Uniforme
+              </h2>
+            </div>
             <p className="mt-0.5 text-xs text-slate-500">
               Pedidos novos entram automaticamente na Fila Quinta. Kit Jogo e Goleiro exigem número validado na categoria.
             </p>

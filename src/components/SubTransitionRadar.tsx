@@ -85,18 +85,18 @@ export function SubTransitionRadar({
             setIsOpen((v) => !v);
           }
         }}
-        className="flex cursor-pointer flex-wrap items-center justify-between gap-3 px-6 py-5 transition-colors hover:bg-slate-50"
+        className="flex cursor-pointer flex-wrap items-center justify-between gap-3 bg-slate-100/80 px-6 py-4 transition-colors hover:bg-slate-100"
       >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600">
+        <div className="flex items-center gap-3 min-w-0 border-l-4 border-[#0F172A] pl-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-2xs">
             <ArrowRightLeft className="h-4 w-4" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-base font-semibold text-[#0F172A]">
+              <h2 className="text-lg font-bold tracking-tight text-slate-900">
                 {sectionTitlePrefix}Radar de Transição de Categoria (Sub) ({refYear} → {refYear + 1})
               </h2>
-              <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-700">
+              <span className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-700">
                 {transitions.length}{' '}
                 {transitions.length === 1 ? 'atleta' : 'atletas'}
               </span>

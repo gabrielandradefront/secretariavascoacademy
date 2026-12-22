@@ -60,19 +60,34 @@ import {
   copyToClipboard,
   getBirthdaysForMonth,
 } from './utils/templates';
-import { Header } from './components/Header';
-import { TabTrialsEnrollments } from './components/TabTrialsEnrollments';
+import { Header, PAGE_HEADERS, TopStatusBanners } from './components/Header';
+import { HomeShortcut, TabHome } from './components/TabHome';
+import {
+  TabTrialsEnrollments,
+  TrialsNavRequest,
+} from './components/TabTrialsEnrollments';
 import { TabUniforms } from './components/TabUniforms';
 import { TabJerseysChampionship } from './components/TabJerseysChampionship';
 import { TabNexoSettings } from './components/TabNexoSettings';
 import { DeskNotesDrawer } from './components/DeskNotesDrawer';
-import { ExecutiveKpis, KpiShortcut } from './components/ExecutiveKpis';
 import { Toast, ToastAction, ToastMessage } from './components/Toast';
+
+function createClientSessionId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+const SUPABASE_SAVE_DEBOUNCE_MS = 800;
 
 export default function App() {
   const [data, setData] = useState<AcademyData>(() => academyRepository.load());
-  const [activeTab, setActiveTab] = useState<ActiveTab>('trials');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('home');
   const [uniformPrefill, setUniformPrefill] = useState<UniformPrefill | null>(null);
+  const [trialsNavRequest, setTrialsNavRequest] = useState<TrialsNavRequest | null>(
+    null,
+  );
   const [readOnly, setReadOnly] = useState<boolean>(false);
 
   // Estado de sincronização Supabase
@@ -86,12 +101,31 @@ export default function App() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  // Refs de controle para evitar loop infinito entre Realtime e Upsert
-  const hasMountedRef = useRef<boolean>(false);
+  // ID único desta aba/sessão para ignorar o próprio eco do Supabase Realtime
+  const clientSessionIdRef = useRef<string>('');
+  if (!clientSessionIdRef.current) {
+    clientSessionIdRef.current = createClientSessionId();
+  }
+
+  // Travas de controle para evitar race conditions e eco do Realtime
+  const lastEffectDataRef = useRef<AcademyData>(data);
   const isRemoteUpdateRef = useRef<boolean>(false);
   const debounceTimerRef = useRef<number | null>(null);
   const latestDataRef = useRef<AcademyData>(data);
   const lastSelfWriteUpdatedAtRef = useRef<string | null>(null);
+  const lastAppliedRemoteAtRef = useRef<number>(0);
+  const localRevisionRef = useRef<number>(0);
+  const isDirtyRef = useRef<boolean>(false);
+  const isSavingRef = useRef<boolean>(false);
+  const pendingResaveRef = useRef<boolean>(false);
+  const isMountedRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const notify = useCallback(
     (type: 'success' | 'error' | 'info', text: string, action?: ToastAction) => {
@@ -108,6 +142,90 @@ export default function App() {
     },
     [],
   );
+
+  // Envia o snapshot mais recente para o Supabase de forma serializada (1 request por vez)
+  const flushSaveToCloud = useCallback(async () => {
+    const client = getSupabaseClient();
+    if (!client) {
+      if (isMountedRef.current) {
+        setSyncStatus('offline');
+      }
+      return;
+    }
+
+    if (isSavingRef.current) {
+      pendingResaveRef.current = true;
+      return;
+    }
+
+    const revisionAtStart = localRevisionRef.current;
+    const writeStamp = new Date().toISOString();
+    const writeTimestamp = Date.now();
+    const payload: AcademyData = {
+      ...latestDataRef.current,
+      updatedAt: writeStamp,
+      lastUpdatedBy: clientSessionIdRef.current,
+      lastUpdatedAt: writeTimestamp,
+    };
+
+    lastSelfWriteUpdatedAtRef.current = writeStamp;
+    isSavingRef.current = true;
+    pendingResaveRef.current = false;
+
+    if (isMountedRef.current) {
+      setSyncStatus('syncing');
+    }
+
+    try {
+      const { error } = await client
+        .from(SUPABASE_TABLE)
+        .upsert(
+          {
+            id: SUPABASE_ROW_ID,
+            dados: payload,
+            updated_at: writeStamp,
+          },
+          { onConflict: 'id' },
+        );
+
+      if (!isMountedRef.current) return;
+
+      if (error) {
+        isDirtyRef.current = true;
+        setSyncStatus('offline');
+        setSyncError(error.message);
+      } else if (
+        localRevisionRef.current !== revisionAtStart ||
+        pendingResaveRef.current
+      ) {
+        // Houve nova alteração enquanto o request estava em andamento: envia o estado mais novo
+        pendingResaveRef.current = false;
+        isDirtyRef.current = true;
+        setSyncStatus('syncing');
+        if (debounceTimerRef.current) {
+          window.clearTimeout(debounceTimerRef.current);
+        }
+        debounceTimerRef.current = window.setTimeout(() => {
+          debounceTimerRef.current = null;
+          void flushSaveToCloud();
+        }, SUPABASE_SAVE_DEBOUNCE_MS);
+      } else {
+        isDirtyRef.current = false;
+        setSyncStatus('synced');
+        setLastSyncedAt(writeStamp);
+        setSyncError(null);
+      }
+    } catch (err) {
+      if (!isMountedRef.current) return;
+      isDirtyRef.current = true;
+      setSyncStatus('offline');
+      setSyncError(
+        err instanceof Error ? err.message : 'Falha ao sincronizar alteração.',
+      );
+    } finally {
+      isSavingRef.current = false;
+    }
+  }, []);
 
   // 1. Bootstrap inicial da nuvem + inscrição Realtime (postgres_changes UPDATE)
   useEffect(() => {
@@ -140,39 +258,69 @@ export default function App() {
           return;
         }
 
+        // Se o usuário começou a editar enquanto o bootstrap carregava, não sobrescreve
+        if (isDirtyRef.current || isSavingRef.current || debounceTimerRef.current !== null) {
+          if (!isSavingRef.current && debounceTimerRef.current === null) {
+            void flushSaveToCloud();
+          }
+          return;
+        }
+
         if (!row || isCloudPayloadEmpty(row.dados)) {
           // Nuvem ainda vazia ({}): inicializa subindo os dados atuais do navegador
           const now = new Date().toISOString();
+          const nowMs = Date.now();
           const initialPayload: AcademyData = {
             ...latestDataRef.current,
             updatedAt: now,
+            lastUpdatedBy: clientSessionIdRef.current,
+            lastUpdatedAt: nowMs,
           };
           lastSelfWriteUpdatedAtRef.current = now;
+          isSavingRef.current = true;
 
-          const { error: upsertError } = await client
-            .from(SUPABASE_TABLE)
-            .upsert(
-              {
-                id: SUPABASE_ROW_ID,
-                dados: initialPayload,
-                updated_at: now,
-              },
-              { onConflict: 'id' },
-            );
+          try {
+            const { error: upsertError } = await client
+              .from(SUPABASE_TABLE)
+              .upsert(
+                {
+                  id: SUPABASE_ROW_ID,
+                  dados: initialPayload,
+                  updated_at: now,
+                },
+                { onConflict: 'id' },
+              );
 
-          if (cancelled) return;
+            if (cancelled) return;
 
-          if (upsertError) {
-            setSyncStatus('offline');
-            setSyncError(upsertError.message);
-          } else {
-            setSyncStatus('synced');
-            setLastSyncedAt(now);
-            setSyncError(null);
+            if (upsertError) {
+              setSyncStatus('offline');
+              setSyncError(upsertError.message);
+            } else if (!isDirtyRef.current) {
+              setSyncStatus('synced');
+              setLastSyncedAt(now);
+              setSyncError(null);
+            }
+          } finally {
+            isSavingRef.current = false;
+            if (!cancelled && pendingResaveRef.current && debounceTimerRef.current === null) {
+              pendingResaveRef.current = false;
+              debounceTimerRef.current = window.setTimeout(() => {
+                debounceTimerRef.current = null;
+                void flushSaveToCloud();
+              }, SUPABASE_SAVE_DEBOUNCE_MS);
+            }
           }
         } else {
           // Nuvem possui dados válidos: carrega no painel e atualiza cache local
-          const hydrated = hydrateData(row.dados as Partial<AcademyData>);
+          const incomingObj = row.dados as Partial<AcademyData>;
+          const hydrated = hydrateData(incomingObj);
+          if (
+            typeof incomingObj.lastUpdatedAt === 'number' &&
+            Number.isFinite(incomingObj.lastUpdatedAt)
+          ) {
+            lastAppliedRemoteAtRef.current = incomingObj.lastUpdatedAt;
+          }
           isRemoteUpdateRef.current = true;
           academyRepository.save(hydrated);
           setData(hydrated);
@@ -212,20 +360,43 @@ export default function App() {
           if (isCloudPayloadEmpty(nextDados)) return;
 
           const incomingObj = nextDados as Partial<AcademyData>;
+
+          // TRAVA 1: Ignora completamente ecos originados por esta mesma aba/sessão
           if (
+            incomingObj.lastUpdatedBy &&
+            incomingObj.lastUpdatedBy === clientSessionIdRef.current
+          ) {
+            return;
+          }
+
+          // Fallback para registros legados sem lastUpdatedBy
+          if (
+            !incomingObj.lastUpdatedBy &&
             incomingObj.updatedAt &&
             lastSelfWriteUpdatedAtRef.current &&
             incomingObj.updatedAt === lastSelfWriteUpdatedAtRef.current
           ) {
-            // Eco da própria gravação local — evita reprocessamento desnecessário
-            setSyncStatus('synced');
-            setLastSyncedAt(new Date().toISOString());
             return;
           }
 
-          if (debounceTimerRef.current) {
-            window.clearTimeout(debounceTimerRef.current);
-            debounceTimerRef.current = null;
+          // TRAVA 3: Bloqueia Realtime enquanto houver alteração pendente ou salvamento em andamento
+          if (
+            isDirtyRef.current ||
+            isSavingRef.current ||
+            debounceTimerRef.current !== null
+          ) {
+            return;
+          }
+
+          // Ignora pacotes externos fora de ordem (mais antigos que o último já aplicado)
+          if (
+            typeof incomingObj.lastUpdatedAt === 'number' &&
+            Number.isFinite(incomingObj.lastUpdatedAt)
+          ) {
+            if (incomingObj.lastUpdatedAt < lastAppliedRemoteAtRef.current) {
+              return;
+            }
+            lastAppliedRemoteAtRef.current = incomingObj.lastUpdatedAt;
           }
 
           const hydrated = hydrateData(incomingObj);
@@ -247,22 +418,29 @@ export default function App() {
       cancelled = true;
       void client.removeChannel(channel);
     };
-  }, [configRevision]);
+  }, [configRevision, flushSaveToCloud]);
 
-  // 2. Salvamento imediato em localStorage + upsert com debounce de 600ms para o Supabase
+  // 2. Salvamento imediato em localStorage + debounce de 800ms para o Supabase
   useEffect(() => {
     latestDataRef.current = data;
-    academyRepository.save(data);
 
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true;
+    // Ignora disparo inicial no mount (e double-invoke do StrictMode sem alteração real)
+    if (lastEffectDataRef.current === data) {
       return;
     }
+    lastEffectDataRef.current = data;
+
+    // Sempre persiste imediatamente no localStorage para não perder nada ao fechar a aba
+    academyRepository.save(data);
 
     if (isRemoteUpdateRef.current) {
       isRemoteUpdateRef.current = false;
       return;
     }
+
+    // Marca alteração local pendente (trava imediatamente o listener Realtime)
+    localRevisionRef.current += 1;
+    isDirtyRef.current = true;
 
     const client = getSupabaseClient();
     if (!client) {
@@ -270,47 +448,30 @@ export default function App() {
       return;
     }
 
+    // Exibe "Salvando..." enquanto aguarda o debounce de 800ms ou a confirmação do servidor
     setSyncStatus('syncing');
     if (debounceTimerRef.current) {
       window.clearTimeout(debounceTimerRef.current);
     }
 
-    debounceTimerRef.current = window.setTimeout(async () => {
-      const writeStamp = new Date().toISOString();
-      const payload: AcademyData = {
-        ...latestDataRef.current,
-        updatedAt: writeStamp,
-      };
-      lastSelfWriteUpdatedAtRef.current = writeStamp;
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null;
+      void flushSaveToCloud();
+    }, SUPABASE_SAVE_DEBOUNCE_MS);
+  }, [data, flushSaveToCloud]);
 
-      try {
-        const { error } = await client
-          .from(SUPABASE_TABLE)
-          .upsert(
-            {
-              id: SUPABASE_ROW_ID,
-              dados: payload,
-              updated_at: writeStamp,
-            },
-            { onConflict: 'id' },
-          );
-
-        if (error) {
-          setSyncStatus('offline');
-          setSyncError(error.message);
-        } else {
-          setSyncStatus('synced');
-          setLastSyncedAt(writeStamp);
-          setSyncError(null);
-        }
-      } catch (err) {
-        setSyncStatus('offline');
-        setSyncError(
-          err instanceof Error ? err.message : 'Falha ao sincronizar alteração.',
-        );
+  // Reenvia alterações pendentes quando a conexão de rede retornar
+  useEffect(() => {
+    const handleOnline = () => {
+      if (isDirtyRef.current && !isSavingRef.current && debounceTimerRef.current === null) {
+        void flushSaveToCloud();
       }
-    }, 600);
-  }, [data]);
+    };
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [flushSaveToCloud]);
 
   useEffect(() => {
     return () => {
@@ -423,26 +584,59 @@ export default function App() {
     );
   };
 
-  const handleOpenBirthdays = () => {
-    setActiveTab('nexo');
+  const scrollToSection = (sectionId: string) => {
     window.setTimeout(() => {
-      const el = document.getElementById('aniversariantes-section');
+      const el = document.getElementById(sectionId);
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 80);
+    }, 90);
   };
 
-  const handleKpiNavigate = (target: KpiShortcut) => {
-    if (target === 'birthdays') {
-      handleOpenBirthdays();
-      return;
+  const handleOpenBirthdays = () => {
+    setActiveTab('nexo');
+    scrollToSection('aniversariantes-section');
+  };
+
+  const handleHomeNavigate = (target: HomeShortcut) => {
+    switch (target) {
+      case 'students':
+        setActiveTab('trials');
+        setTrialsNavRequest({ nonce: Date.now(), filter: 'all' });
+        scrollToSection('matriculas-section');
+        return;
+      case 'pending_exams':
+        setActiveTab('trials');
+        setTrialsNavRequest({ nonce: Date.now(), filter: 'pending_exams' });
+        scrollToSection('matriculas-section');
+        return;
+      case 'trials':
+        setActiveTab('trials');
+        scrollToSection('experimentais-section');
+        return;
+      case 'new_trial':
+        setActiveTab('trials');
+        setTrialsNavRequest({ nonce: Date.now(), focusTrialForm: true });
+        scrollToSection('experimentais-section');
+        return;
+      case 'birthdays':
+        handleOpenBirthdays();
+        return;
+      case 'import_nexo':
+        setActiveTab('nexo');
+        scrollToSection('importador-nexo-section');
+        return;
+      case 'birthday_art':
+        setActiveTab('nexo');
+        scrollToSection('arte-aniversariantes-section');
+        return;
+      case 'jerseys':
+        setActiveTab('jerseys');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      case 'uniforms':
+        setActiveTab('uniforms');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
     }
-    setActiveTab('trials');
-    const targetId =
-      target === 'trials' ? 'experimentais-section' : 'matriculas-section';
-    window.setTimeout(() => {
-      const el = document.getElementById(targetId);
-      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 80);
   };
 
   // --- Handlers Aba 1: Experimentais & Matrículas ---
@@ -1301,7 +1495,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] pb-28 text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-slate-900 lg:flex-row">
       <Header
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -1311,7 +1505,6 @@ export default function App() {
         onRestoreBackup={handleRestoreBackup}
         onClearDemoData={handleClearDemoData}
         onResetStudentsBase={handleResetStudentsBase}
-        onOpenBirthdays={handleOpenBirthdays}
         syncStatus={syncStatus}
         lastSyncedAt={lastSyncedAt}
         syncError={syncError}
@@ -1323,39 +1516,67 @@ export default function App() {
         tabCounts={tabCounts}
       />
 
-      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
-        <ExecutiveKpis
-          students={data.students}
-          staffMembers={data.staffMembers}
-          trials={data.trials}
-          onNavigate={handleKpiNavigate}
+      <div className="flex min-w-0 flex-1 flex-col pb-28">
+        <TopStatusBanners
+          readOnly={readOnly}
+          onToggleReadOnly={handleToggleReadOnly}
+          onOpenBirthdays={handleOpenBirthdays}
         />
 
-        {activeTab === 'trials' && (
-          <TabTrialsEnrollments
-            trials={data.trials}
-            students={data.students}
-            settings={data.settings}
-            readOnly={readOnly}
-            onAddTrial={handleAddTrial}
-            onUpdateTrialStatus={handleUpdateTrialStatus}
-            onDeleteTrial={handleDeleteTrial}
-            onConvertTrialToEnrollment={handleConvertTrialToEnrollment}
-            onAddDirectStudent={handleAddDirectStudent}
-            onToggleChecklist={handleToggleChecklist}
-            onToggleDocument={handleToggleDocument}
-            onUpdateDocumentIssuedDate={handleUpdateDocumentIssuedDate}
-            onMarkStudentDocsOk={handleMarkStudentDocsOk}
-            onMarkAllDocsOk={handleMarkAllDocsOk}
-            onResetDocsBatch={handleResetDocsBatch}
-            onUpdateStudentCategory={(studentId, category) =>
-              handleMoveStudentCategory(studentId, category, { showWhatsAppPrompt: true })
-            }
-            onDeleteStudent={handleDeleteStudent}
-            onOpenUniformForStudent={handleOpenUniformForStudent}
-            onNotify={notify}
-          />
+        {activeTab !== 'home' && (
+          <div className="hidden border-b border-slate-200 bg-white lg:block">
+            <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-6 py-4 lg:px-8">
+              <div>
+                <h1 className="text-xl font-bold tracking-tight text-slate-900">
+                  {PAGE_HEADERS[activeTab].title}
+                </h1>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {PAGE_HEADERS[activeTab].subtitle}
+                </p>
+              </div>
+            </div>
+          </div>
         )}
+
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          {activeTab === 'home' && (
+            <TabHome
+              students={data.students}
+              staffMembers={data.staffMembers}
+              trials={data.trials}
+              settings={data.settings}
+              readOnly={readOnly}
+              onNavigate={handleHomeNavigate}
+              onNotify={notify}
+            />
+          )}
+
+          {activeTab === 'trials' && (
+            <TabTrialsEnrollments
+              trials={data.trials}
+              students={data.students}
+              settings={data.settings}
+              readOnly={readOnly}
+              navRequest={trialsNavRequest}
+              onAddTrial={handleAddTrial}
+              onUpdateTrialStatus={handleUpdateTrialStatus}
+              onDeleteTrial={handleDeleteTrial}
+              onConvertTrialToEnrollment={handleConvertTrialToEnrollment}
+              onAddDirectStudent={handleAddDirectStudent}
+              onToggleChecklist={handleToggleChecklist}
+              onToggleDocument={handleToggleDocument}
+              onUpdateDocumentIssuedDate={handleUpdateDocumentIssuedDate}
+              onMarkStudentDocsOk={handleMarkStudentDocsOk}
+              onMarkAllDocsOk={handleMarkAllDocsOk}
+              onResetDocsBatch={handleResetDocsBatch}
+              onUpdateStudentCategory={(studentId, category) =>
+                handleMoveStudentCategory(studentId, category, { showWhatsAppPrompt: true })
+              }
+              onDeleteStudent={handleDeleteStudent}
+              onOpenUniformForStudent={handleOpenUniformForStudent}
+              onNotify={notify}
+            />
+          )}
 
         {activeTab === 'uniforms' && (
           <TabUniforms
@@ -1406,7 +1627,8 @@ export default function App() {
             onNotify={notify}
           />
         )}
-      </main>
+        </main>
+      </div>
 
       {!readOnly && (
         <DeskNotesDrawer

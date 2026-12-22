@@ -281,18 +281,21 @@ export function TabNexoSettings({
     <div className="space-y-8">
       {/* 1. IMPORTADOR NEXOCONTROL (CSV / EXCEL) — oculto no Modo Coordenação */}
       {!readOnly && (
-      <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-          <div className="flex items-start gap-2.5">
-            <FileSpreadsheet className="mt-0.5 h-5 w-5 shrink-0 text-slate-600" />
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
+      <section
+        id="importador-nexo-section"
+        className="scroll-mt-24 rounded-xl border border-slate-200 bg-white shadow-sm"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+          <div className="border-l-4 border-[#0F172A] pl-3">
+            <div className="flex items-center gap-2">
+              <FileSpreadsheet className="h-4 w-4 shrink-0 text-slate-600" />
+              <h2 className="text-lg font-bold tracking-tight text-slate-900">
                 1. Importador de Planilha do NexoControl (CSV / Excel)
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Mescla automaticamente com a base atual preservando checklists, documentos, uniformes e camisas já registrados no painel.
-              </p>
             </div>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Mescla automaticamente com a base atual preservando checklists, documentos, uniformes e camisas já registrados no painel.
+            </p>
           </div>
 
           <button
@@ -557,17 +560,17 @@ export function TabNexoSettings({
       <div id="aniversariantes-section" className="scroll-mt-24 grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Aniversariantes do mês */}
         <section className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm lg:col-span-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-            <div className="flex items-start gap-2.5">
-              <Cake className="mt-0.5 h-5 w-5 shrink-0 text-[#C8102E]" />
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+            <div className="border-l-4 border-[#C8102E] pl-3">
+              <div className="flex items-center gap-2">
+                <Cake className="h-4 w-4 shrink-0 text-[#C8102E]" />
+                <h2 className="text-lg font-bold tracking-tight text-slate-900">
                   {readOnly ? 'Aniversariantes do Mês' : '2. Aniversariantes do Mês'}
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Alunos ativos e comissão técnica ordenados por dia.
-                </p>
               </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Alunos ativos e comissão técnica ordenados por dia.
+              </p>
             </div>
 
             <select
@@ -744,7 +747,7 @@ export function TabNexoSettings({
         </section>
 
         {/* Prévia automática da Arte de Aniversariantes */}
-        <div className="lg:col-span-7">
+        <div id="arte-aniversariantes-section" className="scroll-mt-24 lg:col-span-7">
           <BirthdayArtGenerator
             birthdays={birthdays}
             monthIndex={selectedMonth}
@@ -759,13 +762,18 @@ export function TabNexoSettings({
       {/* 3. BIBLIOTECA EDITÁVEL DE LINKS DE GRUPOS E MENSAGENS — oculta no Modo Coordenação */}
       {!readOnly && (
       <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-200 px-5 py-4">
-          <h2 className="text-base font-semibold text-slate-900">
-            3. Biblioteca Editável de Links de Grupos & Mensagens Padrão
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Todas as alterações são salvas automaticamente e aplicadas imediatamente nos botões de cópia das Abas 1 e 2.
-          </p>
+        <div className="border-b border-slate-200 px-6 py-4">
+          <div className="border-l-4 border-[#0F172A] pl-3">
+            <div className="flex items-center gap-2">
+              <MessageCircle className="h-4 w-4 shrink-0 text-slate-600" />
+              <h2 className="text-lg font-bold tracking-tight text-slate-900">
+                3. Biblioteca Editável de Links de Grupos &amp; Mensagens Padrão
+              </h2>
+            </div>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Todas as alterações são salvas automaticamente e aplicadas imediatamente nos botões de cópia das Abas 1 e 2.
+            </p>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 divide-y divide-[#e2e8f0] lg:grid-cols-12 lg:divide-x lg:divide-y-0">

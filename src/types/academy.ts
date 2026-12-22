@@ -289,6 +289,8 @@ export interface AcademySettings {
 export interface AcademyData {
   schemaVersion: number;
   updatedAt: string;
+  lastUpdatedBy?: string;
+  lastUpdatedAt?: number;
   trials: TrialClass[];
   students: Student[];
   staffMembers: StaffMember[];
@@ -297,7 +299,7 @@ export interface AcademyData {
   settings: AcademySettings;
 }
 
-export type ActiveTab = 'trials' | 'uniforms' | 'jerseys' | 'nexo';
+export type ActiveTab = 'home' | 'trials' | 'uniforms' | 'jerseys' | 'nexo';
 
 export interface UniformPrefill {
   studentId: string;

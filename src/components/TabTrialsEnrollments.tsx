@@ -19,6 +19,7 @@ import {
   AlertCircle,
   Clock,
   RotateCcw,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -52,11 +53,18 @@ import {
 } from '../utils/category';
 import { copyToClipboard, renderTemplate } from '../utils/templates';
 
+export interface TrialsNavRequest {
+  nonce: number;
+  filter?: 'all' | 'pending' | 'complete' | 'expiring' | 'pending_exams';
+  focusTrialForm?: boolean;
+}
+
 interface TabTrialsEnrollmentsProps {
   trials: TrialClass[];
   students: Student[];
   settings: AcademySettings;
   readOnly: boolean;
+  navRequest?: TrialsNavRequest | null;
   onAddTrial: (trial: Omit<TrialClass, 'id' | 'createdAt' | 'status'>) => void;
   onUpdateTrialStatus: (id: string, status: TrialStatus) => void;
   onDeleteTrial: (id: string) => void;
@@ -105,6 +113,7 @@ export function TabTrialsEnrollments({
   students,
   settings,
   readOnly,
+  navRequest,
   onAddTrial,
   onUpdateTrialStatus,
   onDeleteTrial,
@@ -161,14 +170,30 @@ export function TabTrialsEnrollments({
   const [studentSearch, setStudentSearch] = useState('');
   const [studentCategoryFilter, setStudentCategoryFilter] = useState<StudentCategory | 'Todas'>('Todas');
   const [studentStatusFilter, setStudentStatusFilter] = useState<
-    'all' | 'pending' | 'complete' | 'expiring'
+    'all' | 'pending' | 'complete' | 'expiring' | 'pending_exams'
   >('all');
   const [expandedDocs, setExpandedDocs] = useState<Record<string, boolean>>({});
   const [highlightedStudentId, setHighlightedStudentId] = useState<string | null>(null);
   const [confirmDeleteStudentId, setConfirmDeleteStudentId] = useState<string | null>(null);
   const [showResetBatchMenu, setShowResetBatchMenu] = useState(false);
   const resetBatchMenuRef = useRef<HTMLDivElement | null>(null);
+  const trialNameInputRef = useRef<HTMLInputElement | null>(null);
   const dateInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  useEffect(() => {
+    if (!navRequest) return;
+    if (navRequest.filter) {
+      setStudentStatusFilter(navRequest.filter);
+      setStudentCategoryFilter('Todas');
+      setStudentSearch('');
+    }
+    if (navRequest.focusTrialForm && !readOnly) {
+      setTrialEntryMode('manual');
+      window.setTimeout(() => {
+        trialNameInputRef.current?.focus();
+      }, 180);
+    }
+  }, [navRequest, readOnly]);
 
   useEffect(() => {
     if (!showResetBatchMenu) return;
@@ -446,6 +471,14 @@ export function TabTrialsEnrollments({
       if (studentStatusFilter === 'expiring' && !hasExpiringOrExpiredExam(s)) {
         return false;
       }
+      if (studentStatusFilter === 'pending_exams') {
+        const hasPendingExam =
+          s.nexoStatus === 'Ativo' &&
+          VALIDITY_DOCUMENT_KEYS.some(
+            (key) => !s.documents[key] || getDocumentValidityInfo(s, key).state === 'expired',
+          );
+        if (!hasPendingExam) return false;
+      }
 
       if (q) {
         const hay = `${s.name} ${s.guardianName} ${s.whatsapp} ${s.category}`.toLowerCase();
@@ -619,12 +652,18 @@ export function TabTrialsEnrollments({
     return (
       <div className="space-y-8">
         {/* 1. Experimentais (Visualização Executiva) */}
-        <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                1. Aulas Experimentais
-              </h2>
+        <section
+          id="experimentais-section"
+          className="scroll-mt-24 rounded-xl border border-slate-200 bg-white shadow-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+            <div className="border-l-4 border-[#0F172A] pl-3">
+              <div className="flex items-center gap-2">
+                <Calendar className="h-4 w-4 shrink-0 text-slate-600" />
+                <h2 className="text-lg font-bold tracking-tight text-slate-900">
+                  1. Aulas Experimentais
+                </h2>
+              </div>
               <p className="mt-0.5 text-xs text-slate-500">
                 Acompanhamento de agendas e conversões em matrícula.
               </p>
@@ -698,12 +737,18 @@ export function TabTrialsEnrollments({
         </section>
 
         {/* 2. Alunos Ativos — Visão Executiva */}
-        <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                2. Alunos Ativos — Situação Cadastral & Médica
-              </h2>
+        <section
+          id="matriculas-section"
+          className="scroll-mt-24 rounded-xl border border-slate-200 bg-white shadow-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+            <div className="border-l-4 border-[#C8102E] pl-3">
+              <div className="flex items-center gap-2">
+                <Users className="h-4 w-4 shrink-0 text-[#C8102E]" />
+                <h2 className="text-lg font-bold tracking-tight text-slate-900">
+                  2. Alunos Ativos — Situação Cadastral &amp; Médica
+                </h2>
+              </div>
               <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
                 {executiveActiveStudents.length} aluno(s) ativo(s) · {executiveAlertCount} com alerta médico ou pendência documental
               </p>
@@ -833,11 +878,14 @@ export function TabTrialsEnrollments({
         id="experimentais-section"
         className="scroll-mt-24 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-5">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              1. Agendamento de Aulas Experimentais
-            </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+          <div className="border-l-4 border-[#0F172A] pl-3">
+            <div className="flex items-center gap-2">
+              <Calendar className="h-4 w-4 shrink-0 text-slate-600" />
+              <h2 className="text-lg font-bold tracking-tight text-slate-900">
+                1. Agendamento de Aulas Experimentais
+              </h2>
+            </div>
             <p className="mt-0.5 text-xs text-slate-500">
               A categoria é calculada automaticamente pelo ano de nascimento (tabela 2026: Sub 05 a Sub 17).
             </p>
@@ -962,6 +1010,7 @@ export function TabTrialsEnrollments({
                       Nome do Aluno *
                     </label>
                     <input
+                      ref={trialNameInputRef}
                       type="text"
                       required
                       value={trialName}
@@ -1278,11 +1327,14 @@ export function TabTrialsEnrollments({
 
       {/* SEÇÃO 2: CHECKLIST OBRIGATÓRIO DE NOVA MATRÍCULA (TRAVA DE CONCLUSÃO) */}
       <section id="matriculas-section" className="scroll-mt-24 space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              2. Checklist Obrigatório de Matrícula & Dossiê de Documentos
-            </h2>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-3">
+          <div className="border-l-4 border-[#C8102E] pl-3">
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4 shrink-0 text-[#C8102E]" />
+              <h2 className="text-lg font-bold tracking-tight text-slate-900">
+                2. Checklist Obrigatório de Matrícula &amp; Dossiê de Documentos
+              </h2>
+            </div>
             <p className="mt-0.5 text-xs text-slate-500">
               O aluno só muda para o status Concluído quando os 4 marcos obrigatórios da secretaria estiverem marcados.
             </p>
@@ -1506,6 +1558,18 @@ export function TabTrialsEnrollments({
               </span>
             </button>
 
+            {studentStatusFilter === 'pending_exams' && (
+              <button
+                type="button"
+                onClick={() => setStudentStatusFilter('all')}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#C8102E] bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-[#C8102E] transition-colors hover:bg-red-100 whitespace-nowrap"
+                title="Exibindo alunos ativos com Atestado Médico ou ECG pendente ou vencido. Clique para limpar filtro."
+              >
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>Pendências de Exames (Atestado / ECG)</span>
+                <X className="h-3.5 w-3.5 shrink-0" />
+              </button>
+            )}
           </div>
 
           {/* Barra discreta de ações em lote (sempre visível para a secretaria) */}
