@@ -49,11 +49,11 @@ export function DeskNotesDrawer({
         onClick={() => setOpen(true)}
         title="Recados do Balcão"
         aria-label="Recados do Balcão"
-        className="fixed right-6 bottom-[76px] z-40 flex h-12 w-12 items-center justify-center rounded-xl border border-slate-700 bg-[#111827] text-white shadow-lg transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b91c1c] focus-visible:ring-offset-2"
+        className="fixed right-6 bottom-[76px] z-40 flex h-12 w-12 items-center justify-center rounded-xl border border-slate-700/80 bg-[#0F172A] text-white shadow-lg transition-all duration-150 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8102E] focus-visible:ring-offset-2"
       >
-        <StickyNote className="h-5 w-5 text-red-400" />
+        <StickyNote className="h-5 w-5 text-slate-200" />
         {openCount > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#b91c1c] px-1 text-[11px] font-bold tabular-nums text-white ring-2 ring-white">
+          <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#C8102E] px-1 text-[11px] font-bold tabular-nums text-white ring-2 ring-white">
             {openCount}
           </span>
         )}
@@ -70,9 +70,9 @@ export function DeskNotesDrawer({
 
           <aside
             aria-label="Notas Rápidas e Recados do Balcão"
-            className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-[#e2e8f0] bg-white shadow-xl"
+            className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-xl"
           >
-            <div className="flex items-center justify-between border-b border-[#e2e8f0] bg-[#111827] px-5 py-4 text-white">
+            <div className="flex items-center justify-between border-b border-slate-800 bg-[#0F172A] px-5 py-4 text-white">
               <div>
                 <h2 className="text-base font-semibold">Recados do Balcão</h2>
                 <p className="mt-0.5 text-xs text-slate-300 tabular-nums">
@@ -91,7 +91,7 @@ export function DeskNotesDrawer({
 
             <form
               onSubmit={handleSubmit}
-              className="border-b border-[#e2e8f0] bg-[#f8fafc] p-4"
+              className="border-b border-slate-200 bg-slate-50/80 p-4"
             >
               <label
                 htmlFor="desk-note-input"
@@ -111,12 +111,12 @@ export function DeskNotesDrawer({
                       ? 'Modo Coordenação ativo (somente leitura)'
                       : 'Ex.: Pai do Lucas vai trazer RG amanhã às 18h...'
                   }
-                  className="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:bg-slate-100"
+                  className="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E] disabled:cursor-not-allowed disabled:bg-slate-100"
                 />
                 <button
                   type="submit"
                   disabled={readOnly}
-                  className="inline-flex items-center gap-1 rounded-md bg-[#b91c1c] px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#991b1b] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 rounded-md bg-[#C8102E] px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#A50D25] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0"
                 >
                   <Plus className="h-4 w-4" />
                   <span>Salvar</span>
@@ -125,7 +125,7 @@ export function DeskNotesDrawer({
             </form>
 
             {/* Filtros */}
-            <div className="flex items-center justify-between border-b border-[#e2e8f0] px-4 py-2.5">
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
               <div className="flex items-center gap-1 rounded-md bg-slate-100 p-0.5">
                 {(
                   [
@@ -153,7 +153,7 @@ export function DeskNotesDrawer({
                 <button
                   type="button"
                   onClick={onClearDone}
-                  className="text-xs font-medium text-slate-500 transition-colors hover:text-[#b91c1c] whitespace-nowrap"
+                  className="text-xs font-medium text-slate-500 transition-colors hover:text-[#C8102E] whitespace-nowrap"
                 >
                   Limpar concluídos
                 </button>

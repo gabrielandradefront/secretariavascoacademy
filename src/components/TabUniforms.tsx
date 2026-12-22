@@ -294,8 +294,8 @@ export function TabUniforms({
     return (
       <div className="space-y-8">
         {/* 1. Resumo Consolidado por Item e Tamanho */}
-        <section className="rounded-lg border border-[#e2e8f0] bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
+        <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
             <div>
               <h2 className="text-base font-semibold text-slate-900">
                 1. Resumo Consolidado de Uniformes em Aberto
@@ -316,13 +316,13 @@ export function TabUniforms({
                 {executiveSummaryGroups.map((group) => (
                   <div
                     key={group.key}
-                    className="rounded-md border border-slate-200 bg-[#f8fafc] px-3.5 py-2.5"
+                    className="rounded-md border border-slate-200 bg-slate-50/80 px-3.5 py-2.5"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-semibold text-slate-900">
                         {group.itemLabel}
                       </span>
-                      <span className="rounded bg-[#111827] px-2 py-0.5 text-xs font-bold tabular-nums text-white">
+                      <span className="rounded bg-[#0F172A] px-2 py-0.5 text-xs font-bold tabular-nums text-white">
                         {group.total}x
                       </span>
                     </div>
@@ -344,8 +344,8 @@ export function TabUniforms({
         </section>
 
         {/* 2. Lista de Pedidos em Andamento (Somente Leitura) */}
-        <section className="rounded-lg border border-[#e2e8f0] bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
+        <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
             <div>
               <h2 className="text-base font-semibold text-slate-900">
                 2. Pedidos em Andamento
@@ -363,7 +363,7 @@ export function TabUniforms({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Buscar aluno ou tamanho..."
-                  className="w-full rounded-md border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none"
+                  className="w-full rounded-md border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none"
                 />
               </div>
 
@@ -394,7 +394,7 @@ export function TabUniforms({
             ) : (
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-[#e2e8f0] text-xs font-medium text-slate-500">
+                  <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
                     <th className="px-5 py-3">Aluno & Categoria</th>
                     <th className="px-4 py-3">Item & Tamanho</th>
                     <th className="px-4 py-3">Pagamento</th>
@@ -403,7 +403,7 @@ export function TabUniforms({
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {executiveOrders.map((order) => (
-                    <tr key={order.id} className="hover:bg-slate-50/70">
+                    <tr key={order.id} className="hover:bg-slate-50">
                       <td className="px-5 py-3">
                         <div className="font-medium text-slate-900">{order.studentName}</div>
                         <div className="mt-0.5 text-xs text-slate-500">{order.category}</div>
@@ -454,8 +454,8 @@ export function TabUniforms({
   return (
     <div className="space-y-8">
       {/* GERADOR DE PEDIDO DA QUINTA-FEIRA */}
-      <section className="rounded-lg border border-[#e2e8f0] bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e2e8f0] px-5 py-4">
+      <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-5 py-4">
           <div>
             <h2 className="text-base font-semibold text-slate-900">
               Gerador de Pedido da Quinta-Feira
@@ -481,7 +481,7 @@ export function TabUniforms({
                 type="button"
                 disabled={thursdayCount === 0 || readOnly}
                 onClick={() => setConfirmBatchMove(true)}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#b91c1c] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[#991b1b] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#C8102E] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[#A50D25] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
               >
                 <CheckCheck className="h-3.5 w-3.5" />
                 <span>Marcar Lote como Pedido Feito</span>
@@ -492,7 +492,7 @@ export function TabUniforms({
                 <button
                   type="button"
                   onClick={handleConfirmBatchOrdered}
-                  className="rounded bg-[#b91c1c] px-2.5 py-1 font-medium text-white hover:bg-[#991b1b]"
+                  className="rounded bg-[#C8102E] px-2.5 py-1 font-medium text-white hover:bg-[#A50D25]"
                 >
                   Confirmar
                 </button>
@@ -518,7 +518,7 @@ export function TabUniforms({
               {thursdayGroups.map((group) => (
                 <div
                   key={group.key}
-                  className="rounded-md border border-slate-200 bg-[#f8fafc] px-3.5 py-2.5"
+                  className="rounded-md border border-slate-200 bg-slate-50/80 px-3.5 py-2.5"
                 >
                   <div className="text-sm font-semibold text-slate-900 tabular-nums">
                     {group.label}
@@ -534,8 +534,8 @@ export function TabUniforms({
       </section>
 
       {/* FORMULÁRIO DE CADASTRO DE PEDIDO */}
-      <section className="rounded-lg border border-[#e2e8f0] bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
+      <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div>
             <h2 className="text-base font-semibold text-slate-900">
               Novo Pedido de Uniforme
@@ -572,7 +572,7 @@ export function TabUniforms({
               <select
                 value={selectedStudentId}
                 onChange={(e) => handleSelectExistingStudent(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
               >
                 <option value="">Selecionar da base...</option>
                 {students.map((st) => (
@@ -593,7 +593,7 @@ export function TabUniforms({
                 value={studentName}
                 onChange={(e) => setStudentName(e.target.value)}
                 placeholder="Nome completo"
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
               />
             </div>
 
@@ -604,7 +604,7 @@ export function TabUniforms({
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as StudentCategory)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
               >
                 {STUDENT_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -623,7 +623,7 @@ export function TabUniforms({
                 value={guardianName}
                 onChange={(e) => setGuardianName(e.target.value)}
                 placeholder="Nome do responsável"
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
               />
             </div>
 
@@ -636,7 +636,7 @@ export function TabUniforms({
                 value={whatsapp}
                 onChange={(e) => setWhatsapp(e.target.value)}
                 placeholder="(21) 99999-9999"
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
               />
             </div>
           </div>
@@ -649,7 +649,7 @@ export function TabUniforms({
               <select
                 value={modality}
                 onChange={(e) => setModality(e.target.value as UniformModality)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
               >
                 {UNIFORM_MODALITIES.map((mod) => (
                   <option key={mod} value={mod}>
@@ -667,7 +667,7 @@ export function TabUniforms({
                 <select
                   value={loosePiece}
                   onChange={(e) => setLoosePiece(e.target.value as LoosePieceType)}
-                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                 >
                   {LOOSE_PIECES.map((piece) => (
                     <option key={piece} value={piece}>
@@ -685,7 +685,7 @@ export function TabUniforms({
               <select
                 value={size}
                 onChange={(e) => setSize(e.target.value as UniformSize)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
               >
                 {UNIFORM_SIZES.map((sz) => (
                   <option key={sz} value={sz}>
@@ -702,7 +702,7 @@ export function TabUniforms({
               <select
                 value={paymentStatus}
                 onChange={(e) => setPaymentStatus(e.target.value as PaymentStatus)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
               >
                 <option value="Pago">Pago</option>
                 <option value="Pendente">Pendente</option>
@@ -725,7 +725,7 @@ export function TabUniforms({
                   className={`mt-1 w-full rounded-md border px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-1 ${
                     duplicateOwner
                       ? 'border-red-500 bg-red-50 text-red-900 focus:border-red-600 focus:ring-red-600'
-                      : 'border-slate-300 bg-white text-slate-900 focus:border-[#b91c1c] focus:ring-[#b91c1c]'
+                      : 'border-slate-300 bg-white text-slate-900 focus:border-[#C8102E] focus:ring-[#C8102E]'
                   }`}
                 />
               </div>
@@ -735,7 +735,7 @@ export function TabUniforms({
               <button
                 type="submit"
                 disabled={Boolean(duplicateOwner) || readOnly}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[#111827] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[#0F172A] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
               >
                 <Plus className="h-4 w-4" />
                 <span>Adicionar à Fila Quinta</span>
@@ -759,8 +759,8 @@ export function TabUniforms({
       </section>
 
       {/* LISTA DE PEDIDOS E FLUXO DE STATUS */}
-      <section className="rounded-lg border border-[#e2e8f0] bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-3.5">
+      <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
           <div className="relative min-w-[220px] flex-1 max-w-sm">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -768,7 +768,7 @@ export function TabUniforms({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar aluno, tamanho, número..."
-              className="w-full rounded-md border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+              className="w-full rounded-md border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
             />
           </div>
 
@@ -813,7 +813,7 @@ export function TabUniforms({
           ) : (
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-[#e2e8f0] text-xs font-medium text-slate-500">
+                <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
                   <th className="px-5 py-3">Aluno & Categoria</th>
                   <th className="px-4 py-3">Item & Tamanho</th>
                   <th className="px-4 py-3">Pagamento</th>
@@ -825,7 +825,7 @@ export function TabUniforms({
                 {filteredOrders.map((order) => (
                   <tr
                     key={order.id}
-                    className="transition-colors hover:bg-slate-50/70"
+                    className="transition-colors hover:bg-slate-50"
                   >
                     <td className="px-5 py-3.5">
                       <div className="font-medium text-slate-900">
@@ -886,7 +886,7 @@ export function TabUniforms({
                             e.target.value as UniformOrderStatus,
                           )
                         }
-                        className={`rounded-md border px-2.5 py-1 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:opacity-70 ${
+                        className={`rounded-md border px-2.5 py-1 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#C8102E] disabled:cursor-not-allowed disabled:opacity-70 ${
                           order.status === 'Chegou'
                             ? 'border-red-300 bg-red-50 text-red-900'
                             : order.status === 'Entregue'
@@ -910,7 +910,7 @@ export function TabUniforms({
                           <button
                             type="button"
                             onClick={() => handleCopyArrivalMessage(order)}
-                            className="inline-flex items-center gap-1.5 rounded-md bg-[#b91c1c] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#991b1b] whitespace-nowrap"
+                            className="inline-flex items-center gap-1.5 rounded-md bg-[#C8102E] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#A50D25] whitespace-nowrap"
                           >
                             <PackageCheck className="h-3.5 w-3.5" />
                             <span>Copiar Aviso de Chegada</span>

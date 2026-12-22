@@ -66,7 +66,7 @@ import { TabUniforms } from './components/TabUniforms';
 import { TabJerseysChampionship } from './components/TabJerseysChampionship';
 import { TabNexoSettings } from './components/TabNexoSettings';
 import { DeskNotesDrawer } from './components/DeskNotesDrawer';
-import { ExecutiveKpis } from './components/ExecutiveKpis';
+import { ExecutiveKpis, KpiShortcut } from './components/ExecutiveKpis';
 import { Toast, ToastAction, ToastMessage } from './components/Toast';
 
 export default function App() {
@@ -427,6 +427,20 @@ export default function App() {
     setActiveTab('nexo');
     window.setTimeout(() => {
       const el = document.getElementById('aniversariantes-section');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+  };
+
+  const handleKpiNavigate = (target: KpiShortcut) => {
+    if (target === 'birthdays') {
+      handleOpenBirthdays();
+      return;
+    }
+    setActiveTab('trials');
+    const targetId =
+      target === 'trials' ? 'experimentais-section' : 'matriculas-section';
+    window.setTimeout(() => {
+      const el = document.getElementById(targetId);
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 80);
   };
@@ -1287,7 +1301,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f4f6f9] pb-28 text-slate-900">
+    <div className="min-h-screen bg-[#F8FAFC] pb-28 text-slate-900">
       <Header
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -1310,13 +1324,12 @@ export default function App() {
       />
 
       <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
-        {readOnly && (
-          <ExecutiveKpis
-            students={data.students}
-            trials={data.trials}
-            uniformOrders={data.uniformOrders}
-          />
-        )}
+        <ExecutiveKpis
+          students={data.students}
+          staffMembers={data.staffMembers}
+          trials={data.trials}
+          onNavigate={handleKpiNavigate}
+        />
 
         {activeTab === 'trials' && (
           <TabTrialsEnrollments

@@ -281,8 +281,8 @@ export function TabNexoSettings({
     <div className="space-y-8">
       {/* 1. IMPORTADOR NEXOCONTROL (CSV / EXCEL) — oculto no Modo Coordenação */}
       {!readOnly && (
-      <section className="rounded-lg border border-[#e2e8f0] bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
+      <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div className="flex items-start gap-2.5">
             <FileSpreadsheet className="mt-0.5 h-5 w-5 shrink-0 text-slate-600" />
             <div>
@@ -307,7 +307,7 @@ export function TabNexoSettings({
 
         <div className="p-5 space-y-4">
           {/* Seletor rápido de status inicial de documentos para novos alunos */}
-          <div className="rounded-lg border border-slate-200 bg-[#f8fafc] p-3.5">
+          <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3.5">
             <div className="text-xs font-semibold text-slate-800">
               Documentos iniciais para alunos novos da planilha
             </div>
@@ -320,7 +320,7 @@ export function TabNexoSettings({
                   readOnly ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
                 } ${
                   newStudentDocMode === 'docs_ok'
-                    ? 'border-[#b91c1c] bg-white ring-1 ring-[#b91c1c]/15'
+                    ? 'border-[#C8102E] bg-white ring-1 ring-[#C8102E]/15'
                     : 'border-slate-200 bg-white/70 hover:bg-white'
                 }`}
               >
@@ -330,7 +330,7 @@ export function TabNexoSettings({
                   disabled={readOnly}
                   checked={newStudentDocMode === 'docs_ok'}
                   onChange={() => setNewStudentDocMode('docs_ok')}
-                  className="mt-0.5 h-3.5 w-3.5 accent-[#b91c1c]"
+                  className="mt-0.5 h-3.5 w-3.5 accent-[#C8102E]"
                 />
                 <div>
                   <div className="font-semibold text-slate-900">
@@ -347,7 +347,7 @@ export function TabNexoSettings({
                   readOnly ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
                 } ${
                   newStudentDocMode === 'docs_pending'
-                    ? 'border-[#b91c1c] bg-white ring-1 ring-[#b91c1c]/15'
+                    ? 'border-[#C8102E] bg-white ring-1 ring-[#C8102E]/15'
                     : 'border-slate-200 bg-white/70 hover:bg-white'
                 }`}
               >
@@ -357,7 +357,7 @@ export function TabNexoSettings({
                   disabled={readOnly}
                   checked={newStudentDocMode === 'docs_pending'}
                   onChange={() => setNewStudentDocMode('docs_pending')}
-                  className="mt-0.5 h-3.5 w-3.5 accent-[#b91c1c]"
+                  className="mt-0.5 h-3.5 w-3.5 accent-[#C8102E]"
                 />
                 <div>
                   <div className="font-semibold text-slate-900">
@@ -379,7 +379,7 @@ export function TabNexoSettings({
               const file = e.dataTransfer.files?.[0];
               if (file) void handleFileSelected(file);
             }}
-            className={`flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-[#f8fafc] px-6 py-8 text-center ${
+            className={`flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50/80 px-6 py-8 text-center ${
               readOnly ? 'opacity-65' : ''
             }`}
           >
@@ -394,7 +394,7 @@ export function TabNexoSettings({
               type="button"
               disabled={isParsing || readOnly}
               onClick={() => fileInputRef.current?.click()}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-[#111827] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Upload className="h-3.5 w-3.5" />
               <span>{isParsing ? 'Lendo arquivo...' : 'Selecionar Planilha'}</span>
@@ -443,7 +443,7 @@ export function TabNexoSettings({
 
           {importPreview && (
             <div className="rounded-lg border border-slate-200 bg-white">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-[#f8fafc] px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/80 px-4 py-3">
                 <div>
                   <div className="text-sm font-semibold text-slate-900">
                     Pré-visualização: {importPreview.fileName}
@@ -473,7 +473,7 @@ export function TabNexoSettings({
                     type="button"
                     disabled={readOnly}
                     onClick={handleApplyImport}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-[#b91c1c] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#991b1b] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-md bg-[#C8102E] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#A50D25] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     <span>Confirmar Importação Mesclada</span>
@@ -554,12 +554,12 @@ export function TabNexoSettings({
       )}
 
       {/* 2. ANIVERSARIANTES DO MÊS + ARTE AUTOMÁTICA */}
-      <div id="aniversariantes-section" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div id="aniversariantes-section" className="scroll-mt-24 grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Aniversariantes do mês */}
-        <section className="flex flex-col rounded-lg border border-[#e2e8f0] bg-white lg:col-span-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
+        <section className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm lg:col-span-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
             <div className="flex items-start gap-2.5">
-              <Cake className="mt-0.5 h-5 w-5 shrink-0 text-[#b91c1c]" />
+              <Cake className="mt-0.5 h-5 w-5 shrink-0 text-[#C8102E]" />
               <div>
                 <h2 className="text-base font-semibold text-slate-900">
                   {readOnly ? 'Aniversariantes do Mês' : '2. Aniversariantes do Mês'}
@@ -574,7 +574,7 @@ export function TabNexoSettings({
               aria-label="Selecionar mês de aniversariantes"
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(Number(e.target.value))}
-              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-[#b91c1c] focus:outline-none"
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-[#C8102E] focus:outline-none"
             >
               {MONTH_NAMES_PT.map((name, idx) => (
                 <option key={name} value={idx}>
@@ -647,8 +647,9 @@ export function TabNexoSettings({
                             {entry.name}
                           </span>
                           {isToday && (
-                            <span className="inline-flex items-center rounded-full border border-emerald-300 bg-gradient-to-r from-emerald-100 to-amber-100 px-2 py-0.5 text-[11px] font-bold text-emerald-900 whitespace-nowrap">
-                              Hoje! 🎂
+                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 whitespace-nowrap">
+                              <Cake className="h-3 w-3" />
+                              <span>Hoje!</span>
                             </span>
                           )}
                           {isThisWeek && (
@@ -709,7 +710,7 @@ export function TabNexoSettings({
                             }
                             title="Remover pontualmente da lista e da arte deste mês"
                             aria-label={`Remover ${entry.name} da lista de aniversariantes`}
-                            className="rounded p-1 text-slate-400 transition-colors hover:bg-red-50 hover:text-[#b91c1c]"
+                            className="rounded p-1 text-slate-400 transition-colors hover:bg-red-50 hover:text-[#C8102E]"
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>
@@ -729,13 +730,13 @@ export function TabNexoSettings({
                 <button
                   type="button"
                   onClick={handleCopyBirthdays}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-[#111827] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 whitespace-nowrap"
                 >
                   <Copy className="h-3.5 w-3.5" />
                   <span>Copiar Lista</span>
                 </button>
               </div>
-              <pre className="max-h-44 overflow-y-auto whitespace-pre-wrap rounded-md border border-slate-200 bg-[#f8fafc] p-3 font-sans text-xs leading-relaxed text-slate-700">
+              <pre className="max-h-44 overflow-y-auto whitespace-pre-wrap rounded-md border border-slate-200 bg-slate-50/80 p-3 font-sans text-xs leading-relaxed text-slate-700">
                 {birthdayText}
               </pre>
             </div>
@@ -757,8 +758,8 @@ export function TabNexoSettings({
 
       {/* 3. BIBLIOTECA EDITÁVEL DE LINKS DE GRUPOS E MENSAGENS — oculta no Modo Coordenação */}
       {!readOnly && (
-      <section className="rounded-lg border border-[#e2e8f0] bg-white">
-        <div className="border-b border-[#e2e8f0] px-5 py-4">
+      <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="border-b border-slate-200 px-5 py-4">
           <h2 className="text-base font-semibold text-slate-900">
             3. Biblioteca Editável de Links de Grupos & Mensagens Padrão
           </h2>
@@ -784,7 +785,7 @@ export function TabNexoSettings({
             </p>
 
             {/* Link do Grupo Geral da Escolinha */}
-            <div className="mt-4 rounded-md border border-slate-200 bg-[#f8fafc] p-3">
+            <div className="mt-4 rounded-md border border-slate-200 bg-slate-50/80 p-3">
               <label
                 htmlFor="group-link-general"
                 className="block text-xs font-semibold text-slate-800"
@@ -799,7 +800,7 @@ export function TabNexoSettings({
                   value={settings.generalGroupLink ?? ''}
                   onChange={(e) => onUpdateGeneralGroupLink(e.target.value)}
                   placeholder="https://chat.whatsapp.com/..."
-                  className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:bg-slate-100"
+                  className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E] disabled:cursor-not-allowed disabled:bg-slate-100"
                 />
                 <button
                   type="button"
@@ -840,7 +841,7 @@ export function TabNexoSettings({
                       value={catLink}
                       onChange={(e) => onUpdateGroupLink(cat, e.target.value)}
                       placeholder="https://chat.whatsapp.com/..."
-                      className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:bg-slate-100"
+                      className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E] disabled:cursor-not-allowed disabled:bg-slate-100"
                     />
                     <button
                       type="button"
@@ -884,7 +885,7 @@ export function TabNexoSettings({
                   setEditingTemplateId(null);
                   setConfirmDeleteTemplateId(null);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#111827] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>+ Novo Texto Padrão</span>
@@ -895,7 +896,7 @@ export function TabNexoSettings({
             {showNewTemplateForm && (
               <form
                 onSubmit={handleCreateTemplateSubmit}
-                className="rounded-lg border border-slate-300 bg-[#f8fafc] p-4 space-y-3"
+                className="rounded-lg border border-slate-300 bg-slate-50/80 p-4 space-y-3"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-900">
@@ -924,7 +925,7 @@ export function TabNexoSettings({
                     value={newTemplateTitle}
                     onChange={(e) => setNewTemplateTitle(e.target.value)}
                     placeholder="Ex.: Aviso de Chuva / Treino Confirmado"
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                   />
                 </div>
 
@@ -941,7 +942,7 @@ export function TabNexoSettings({
                     value={newTemplateBody}
                     onChange={(e) => setNewTemplateBody(e.target.value)}
                     placeholder="Olá, {RESPONSAVEL}! ..."
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                   />
                 </div>
 
@@ -976,7 +977,7 @@ export function TabNexoSettings({
                   </button>
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-1.5 rounded-md bg-[#b91c1c] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#991b1b]"
+                    className="inline-flex items-center gap-1.5 rounded-md bg-[#C8102E] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#A50D25]"
                   >
                     <Save className="h-3.5 w-3.5" />
                     <span>Salvar Modelo</span>
@@ -987,7 +988,7 @@ export function TabNexoSettings({
 
             {/* Lista de modelos existentes */}
             {settings.messageTemplates.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-slate-300 bg-[#f8fafc] px-4 py-6 text-center text-xs text-slate-500">
+              <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50/80 px-4 py-6 text-center text-xs text-slate-500">
                 Nenhum texto padrão cadastrado. Clique em <strong>+ Novo Texto Padrão</strong> para criar um modelo.
               </div>
             ) : (
@@ -1022,7 +1023,7 @@ export function TabNexoSettings({
                               type="text"
                               value={editTemplateTitle}
                               onChange={(e) => setEditTemplateTitle(e.target.value)}
-                              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-900 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                             />
                           </div>
 
@@ -1038,7 +1039,7 @@ export function TabNexoSettings({
                               rows={3}
                               value={editTemplateBody}
                               onChange={(e) => setEditTemplateBody(e.target.value)}
-                              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                             />
                           </div>
 
@@ -1072,7 +1073,7 @@ export function TabNexoSettings({
                             <button
                               type="button"
                               onClick={() => handleSaveEditTemplate(tpl.id)}
-                              className="inline-flex items-center gap-1 rounded-md bg-[#b91c1c] px-3 py-1 text-xs font-medium text-white hover:bg-[#991b1b]"
+                              className="inline-flex items-center gap-1 rounded-md bg-[#C8102E] px-3 py-1 text-xs font-medium text-white hover:bg-[#A50D25]"
                             >
                               <Check className="h-3.5 w-3.5" />
                               <span>Salvar Alterações</span>
@@ -1090,7 +1091,7 @@ export function TabNexoSettings({
                                 className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
                                   tpl.builtInKey
                                     ? 'bg-slate-100 text-slate-600'
-                                    : 'bg-red-50 text-[#b91c1c]'
+                                    : 'bg-red-50 text-[#C8102E]'
                                 }`}
                               >
                                 {tpl.builtInKey ? 'Integrado' : 'Personalizado'}
@@ -1141,7 +1142,7 @@ export function TabNexoSettings({
                                   onClick={() => setConfirmDeleteTemplateId(tpl.id)}
                                   title="Excluir modelo"
                                   aria-label={`Excluir modelo ${tpl.title}`}
-                                  className="rounded p-1.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-[#b91c1c]"
+                                  className="rounded p-1.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-[#C8102E]"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -1170,7 +1171,7 @@ export function TabNexoSettings({
                             </div>
                           </div>
 
-                          <div className="whitespace-pre-wrap rounded-md border border-slate-100 bg-[#f8fafc] px-3 py-2 text-xs leading-relaxed text-slate-700">
+                          <div className="whitespace-pre-wrap rounded-md border border-slate-100 bg-slate-50/80 px-3 py-2 text-xs leading-relaxed text-slate-700">
                             {tpl.body}
                           </div>
 

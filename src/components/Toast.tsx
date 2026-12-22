@@ -37,7 +37,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
         className={`flex items-start gap-3 rounded-lg border px-4 py-3 text-sm shadow-md ${
           isError
             ? 'border-red-200 bg-red-50 text-red-900'
-            : 'border-slate-200 bg-[#111827] text-white'
+            : 'border-slate-200 bg-[#0F172A] text-white'
         }`}
       >
         {isError ? (

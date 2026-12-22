@@ -619,8 +619,8 @@ export function TabTrialsEnrollments({
     return (
       <div className="space-y-8">
         {/* 1. Experimentais (Visualização Executiva) */}
-        <section className="rounded-lg border border-[#e2e8f0] bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
+        <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
             <div>
               <h2 className="text-base font-semibold text-slate-900">
                 1. Aulas Experimentais
@@ -655,7 +655,7 @@ export function TabTrialsEnrollments({
             ) : (
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-[#e2e8f0] text-xs font-medium text-slate-500">
+                  <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
                     <th className="px-5 py-3">Aluno</th>
                     <th className="px-4 py-3">Categoria</th>
                     <th className="px-4 py-3">Data / Horário</th>
@@ -664,7 +664,7 @@ export function TabTrialsEnrollments({
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredTrials.map((trial) => (
-                    <tr key={trial.id} className="hover:bg-slate-50/70">
+                    <tr key={trial.id} className="hover:bg-slate-50">
                       <td className="px-5 py-3 font-medium text-slate-900">
                         {trial.studentName}
                       </td>
@@ -698,8 +698,8 @@ export function TabTrialsEnrollments({
         </section>
 
         {/* 2. Alunos Ativos — Visão Executiva */}
-        <section className="rounded-lg border border-[#e2e8f0] bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
+        <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
             <div>
               <h2 className="text-base font-semibold text-slate-900">
                 2. Alunos Ativos — Situação Cadastral & Médica
@@ -710,7 +710,7 @@ export function TabTrialsEnrollments({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] bg-[#f8fafc] px-5 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/80 px-5 py-3">
             <div className="relative min-w-[220px] flex-1 max-w-md">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
@@ -718,7 +718,7 @@ export function TabTrialsEnrollments({
                 value={studentSearch}
                 onChange={(e) => setStudentSearch(e.target.value)}
                 placeholder="Buscar aluno ou categoria..."
-                className="w-full rounded-md border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                className="w-full rounded-md border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
               />
             </div>
 
@@ -748,7 +748,7 @@ export function TabTrialsEnrollments({
                 }
                 className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                   studentStatusFilter === 'expiring'
-                    ? 'border-[#b91c1c] bg-red-50 text-[#b91c1c]'
+                    ? 'border-[#C8102E] bg-red-50 text-[#C8102E]'
                     : executiveAlertCount > 0
                       ? 'border-amber-200 bg-amber-50/70 text-amber-800 hover:border-amber-300'
                       : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
@@ -759,7 +759,7 @@ export function TabTrialsEnrollments({
                 <span
                   className={`rounded px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none ${
                     studentStatusFilter === 'expiring'
-                      ? 'bg-[#b91c1c] text-white'
+                      ? 'bg-[#C8102E] text-white'
                       : executiveAlertCount > 0
                         ? 'bg-amber-200/80 text-amber-900'
                         : 'bg-slate-100 text-slate-600'
@@ -779,7 +779,7 @@ export function TabTrialsEnrollments({
             ) : (
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-[#e2e8f0] text-xs font-medium text-slate-500">
+                  <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
                     <th className="px-5 py-3">Atleta</th>
                     <th className="px-4 py-3">Sub</th>
                     <th className="px-5 py-3">Status Resumido</th>
@@ -789,7 +789,7 @@ export function TabTrialsEnrollments({
                   {executiveFilteredStudents.map((student) => {
                     const badges = getExecutiveStatusBadges(student);
                     return (
-                      <tr key={student.id} className="hover:bg-slate-50/70">
+                      <tr key={student.id} className="hover:bg-slate-50">
                         <td className="px-5 py-3 font-medium text-slate-900">
                           {student.name}
                         </td>
@@ -828,37 +828,12 @@ export function TabTrialsEnrollments({
 
   return (
     <div className="space-y-8">
-      {/* Faixa compacta de resumo operacional */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-lg border border-[#e2e8f0] bg-white px-4 py-3.5">
-          <p className="text-xs font-medium text-slate-500">Experimentais ativas</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-900 tabular-nums">
-            {summaryStats.activeTrials}
-          </p>
-        </div>
-        <div className="rounded-lg border border-[#e2e8f0] bg-white px-4 py-3.5">
-          <p className="text-xs font-medium text-slate-500">Matrículas em andamento</p>
-          <p className="mt-1 text-2xl font-semibold text-amber-700 tabular-nums">
-            {summaryStats.pendingChecklists}
-          </p>
-        </div>
-        <div className="rounded-lg border border-[#e2e8f0] bg-white px-4 py-3.5">
-          <p className="text-xs font-medium text-slate-500">Matrículas concluídas (4/4)</p>
-          <p className="mt-1 text-2xl font-semibold text-emerald-700 tabular-nums">
-            {summaryStats.completedChecklists}
-          </p>
-        </div>
-        <div className="rounded-lg border border-[#e2e8f0] bg-white px-4 py-3.5">
-          <p className="text-xs font-medium text-slate-500">Dossiês com pendência</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-900 tabular-nums">
-            {summaryStats.docsIncomplete}
-          </p>
-        </div>
-      </div>
-
       {/* SEÇÃO 1: AGENDAMENTO DE AULAS EXPERIMENTAIS */}
-      <section className="rounded-lg border border-[#e2e8f0] bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-5 py-4">
+      <section
+        id="experimentais-section"
+        className="scroll-mt-24 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-5">
           <div>
             <h2 className="text-base font-semibold text-slate-900">
               1. Agendamento de Aulas Experimentais
@@ -888,7 +863,7 @@ export function TabTrialsEnrollments({
         {/* Formulário rápido (Manual ou Colar do WhatsApp) */}
         <form
           onSubmit={handleTrialSubmit}
-          className="border-b border-[#e2e8f0] bg-[#f8fafc] px-5 py-4"
+          className="border-b border-slate-200 bg-slate-50/80 px-5 py-4"
         >
           <fieldset disabled={readOnly} className="disabled:opacity-65">
             {/* Alternador de Entrada */}
@@ -899,7 +874,7 @@ export function TabTrialsEnrollments({
                   onClick={() => setTrialEntryMode('manual')}
                   className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                     trialEntryMode === 'manual'
-                      ? 'bg-[#111827] text-white'
+                      ? 'bg-[#0F172A] text-white'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -911,7 +886,7 @@ export function TabTrialsEnrollments({
                   onClick={() => setTrialEntryMode('whatsapp')}
                   className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                     trialEntryMode === 'whatsapp'
-                      ? 'bg-[#b91c1c] text-white'
+                      ? 'bg-[#C8102E] text-white'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -933,7 +908,7 @@ export function TabTrialsEnrollments({
                   value={trialWhatsappRawText}
                   onChange={(e) => setTrialWhatsappRawText(e.target.value)}
                   placeholder="Cole aqui a mensagem que você envia no grupo dos professores..."
-                  className="w-full rounded-md border border-slate-300 bg-[#f8fafc] px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                  className="w-full rounded-md border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C8102E] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-[11px] text-slate-500">
@@ -952,7 +927,7 @@ export function TabTrialsEnrollments({
                     <button
                       type="button"
                       onClick={handleExtractWhatsAppTrial}
-                      className="inline-flex items-center gap-1.5 rounded-md bg-[#b91c1c] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#991b1b] whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#C8102E] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#A50D25] whitespace-nowrap"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
                       <span>Extrair e Preencher</span>
@@ -992,7 +967,7 @@ export function TabTrialsEnrollments({
                       value={trialName}
                       onChange={(e) => setTrialName(e.target.value)}
                       placeholder="Nome completo"
-                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                     />
                   </div>
 
@@ -1010,7 +985,7 @@ export function TabTrialsEnrollments({
                           setTrialCategory(calculateCategory(val));
                         }
                       }}
-                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums text-slate-900 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                     />
                   </div>
 
@@ -1020,7 +995,7 @@ export function TabTrialsEnrollments({
                         Categoria / Sub
                       </label>
                       {trialBirthDate && !trialCategoryManual && (
-                        <span className="text-[11px] font-medium text-[#b91c1c]">
+                        <span className="text-[11px] font-medium text-[#C8102E]">
                           Auto
                         </span>
                       )}
@@ -1032,7 +1007,7 @@ export function TabTrialsEnrollments({
                         setTrialCategory(e.target.value as StudentCategory);
                         setTrialCategoryManual(true);
                       }}
-                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                     >
                       {STUDENT_CATEGORIES.map((cat) => (
                         <option key={cat} value={cat}>
@@ -1051,7 +1026,7 @@ export function TabTrialsEnrollments({
                       value={trialGuardian}
                       onChange={(e) => setTrialGuardian(e.target.value)}
                       placeholder="Nome do responsável"
-                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                     />
                   </div>
 
@@ -1064,7 +1039,7 @@ export function TabTrialsEnrollments({
                       value={trialWhatsapp}
                       onChange={(e) => setTrialWhatsapp(e.target.value)}
                       placeholder="(21) 99999-9999"
-                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums text-slate-900 placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                     />
                   </div>
 
@@ -1077,13 +1052,13 @@ export function TabTrialsEnrollments({
                         type="date"
                         value={trialDate}
                         onChange={(e) => setTrialDate(e.target.value)}
-                        className="w-full min-w-0 rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs tabular-nums text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                        className="w-full min-w-0 rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs tabular-nums text-slate-900 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                       />
                       <input
                         type="time"
                         value={trialTime}
                         onChange={(e) => setTrialTime(e.target.value)}
-                        className="w-24 shrink-0 rounded-md border border-slate-300 bg-white px-2 py-2 text-xs tabular-nums text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                        className="w-24 shrink-0 rounded-md border border-slate-300 bg-white px-2 py-2 text-xs tabular-nums text-slate-900 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                       />
                     </div>
                   </div>
@@ -1097,7 +1072,7 @@ export function TabTrialsEnrollments({
                       value={trialNotes}
                       onChange={(e) => setTrialNotes(e.target.value)}
                       placeholder="Ex.: Vai jogar na linha, trazendo chuteira, primeira vez..."
-                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                     />
                   </div>
 
@@ -1105,7 +1080,7 @@ export function TabTrialsEnrollments({
                     <button
                       type="submit"
                       disabled={readOnly}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[#b91c1c] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[#991b1b] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[#C8102E] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[#A50D25] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
                     >
                       <Plus className="h-4 w-4 shrink-0" />
                       <span>Agendar</span>
@@ -1159,7 +1134,7 @@ export function TabTrialsEnrollments({
           ) : (
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-[#e2e8f0] text-xs font-medium text-slate-500">
+                <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
                   <th className="px-5 py-3">Aluno & Categoria</th>
                   <th className="px-4 py-3">Responsável / WhatsApp</th>
                   <th className="px-4 py-3">Aula</th>
@@ -1173,7 +1148,7 @@ export function TabTrialsEnrollments({
                   return (
                     <tr
                       key={trial.id}
-                      className="transition-colors hover:bg-slate-50/70"
+                      className="transition-colors hover:bg-slate-50"
                     >
                       <td className="px-5 py-3.5">
                         <div className="font-medium text-slate-900">
@@ -1221,7 +1196,7 @@ export function TabTrialsEnrollments({
                           onChange={(e) =>
                             onUpdateTrialStatus(trial.id, e.target.value as TrialStatus)
                           }
-                          className={`rounded-md border px-2.5 py-1 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:opacity-70 ${
+                          className={`rounded-md border px-2.5 py-1 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#C8102E] disabled:cursor-not-allowed disabled:opacity-70 ${
                             trial.status === 'Matriculado'
                               ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                               : trial.status === 'Compareceu'
@@ -1248,7 +1223,7 @@ export function TabTrialsEnrollments({
                               rel="noopener noreferrer"
                               title="Agendar alerta no Google Agenda"
                               aria-label={`Agendar alerta no Google Agenda para ${trial.studentName}`}
-                              className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white p-1.5 text-slate-600 transition-colors hover:border-[#b91c1c]/40 hover:bg-red-50 hover:text-[#b91c1c]"
+                              className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white p-1.5 text-slate-600 transition-colors hover:border-[#C8102E]/40 hover:bg-red-50 hover:text-[#C8102E]"
                             >
                               <CalendarPlus className="h-4 w-4" />
                             </a>
@@ -1269,7 +1244,7 @@ export function TabTrialsEnrollments({
                               type="button"
                               disabled={readOnly}
                               onClick={() => handleConvert(trial)}
-                              className="inline-flex items-center gap-1.5 rounded-md bg-[#111827] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap"
+                              className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap"
                             >
                               <UserPlus className="h-3.5 w-3.5" />
                               <span>Converter em Matrícula</span>
@@ -1302,7 +1277,7 @@ export function TabTrialsEnrollments({
       </section>
 
       {/* SEÇÃO 2: CHECKLIST OBRIGATÓRIO DE NOVA MATRÍCULA (TRAVA DE CONCLUSÃO) */}
-      <section className="space-y-4">
+      <section id="matriculas-section" className="scroll-mt-24 space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="text-base font-semibold text-slate-900">
@@ -1319,7 +1294,7 @@ export function TabTrialsEnrollments({
               onClick={() => setShowDirectForm((v) => !v)}
               className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-50 whitespace-nowrap"
             >
-              <Plus className="h-3.5 w-3.5 text-[#b91c1c]" />
+              <Plus className="h-3.5 w-3.5 text-[#C8102E]" />
               <span>{showDirectForm ? 'Fechar Cadastro Direto' : 'Nova Matrícula Direta'}</span>
             </button>
           )}
@@ -1329,7 +1304,7 @@ export function TabTrialsEnrollments({
         {showDirectForm && !readOnly && (
           <form
             onSubmit={handleDirectSubmit}
-            className="rounded-lg border border-[#e2e8f0] bg-white p-5"
+            className="rounded-xl border border-slate-200 bg-white shadow-sm p-5"
           >
             <div className="mb-3 text-sm font-semibold text-slate-900">
               Cadastrar Matrícula Direta (sem aula experimental prévia)
@@ -1345,7 +1320,7 @@ export function TabTrialsEnrollments({
                   value={directName}
                   onChange={(e) => setDirectName(e.target.value)}
                   placeholder="Nome completo"
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                 />
               </div>
 
@@ -1355,7 +1330,7 @@ export function TabTrialsEnrollments({
                     Nascimento *
                   </label>
                   {computedDirectCategory && (
-                    <span className="text-[11px] font-semibold text-[#b91c1c]">
+                    <span className="text-[11px] font-semibold text-[#C8102E]">
                       {computedDirectCategory}
                     </span>
                   )}
@@ -1371,7 +1346,7 @@ export function TabTrialsEnrollments({
                       setDirectCategory(calculateCategory(val));
                     }
                   }}
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                 />
               </div>
 
@@ -1385,7 +1360,7 @@ export function TabTrialsEnrollments({
                     setDirectCategory(e.target.value as StudentCategory);
                     setDirectCategoryManual(true);
                   }}
-                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                 >
                   {STUDENT_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
@@ -1405,7 +1380,7 @@ export function TabTrialsEnrollments({
                   value={directGuardian}
                   onChange={(e) => setDirectGuardian(e.target.value)}
                   placeholder="Nome do responsável"
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                 />
               </div>
 
@@ -1418,7 +1393,7 @@ export function TabTrialsEnrollments({
                   value={directWhatsapp}
                   onChange={(e) => setDirectWhatsapp(e.target.value)}
                   placeholder="(21) 99999-9999"
-                  className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-2 text-sm tabular-nums focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                  className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-2 text-sm tabular-nums focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                 />
               </div>
 
@@ -1431,14 +1406,14 @@ export function TabTrialsEnrollments({
                   value={directSchedule}
                   onChange={(e) => setDirectSchedule(e.target.value)}
                   placeholder="Ter/Qui 18h"
-                  className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-2 text-sm focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                  className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-2 text-sm focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
                 />
               </div>
 
               <div className="flex items-end lg:col-span-1">
                 <button
                   type="submit"
-                  className="w-full rounded-md bg-[#b91c1c] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[#991b1b] whitespace-nowrap"
+                  className="w-full rounded-md bg-[#C8102E] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[#A50D25] whitespace-nowrap"
                 >
                   Salvar
                 </button>
@@ -1448,7 +1423,7 @@ export function TabTrialsEnrollments({
         )}
 
         {/* Barra de busca e filtros */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#e2e8f0] bg-white px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white shadow-sm px-4 py-3">
           <div className="relative min-w-[220px] flex-1 max-w-md">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -1456,7 +1431,7 @@ export function TabTrialsEnrollments({
               value={studentSearch}
               onChange={(e) => setStudentSearch(e.target.value)}
               placeholder="Buscar aluno, responsável ou WhatsApp..."
-              className="w-full rounded-md border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+              className="w-full rounded-md border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
             />
           </div>
 
@@ -1467,7 +1442,7 @@ export function TabTrialsEnrollments({
               onChange={(e) =>
                 setStudentCategoryFilter(e.target.value as StudentCategory | 'Todas')
               }
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-[#b91c1c] focus:outline-none"
+              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-[#C8102E] focus:outline-none"
             >
               <option value="Todas">Todas as categorias</option>
               {STUDENT_CATEGORIES.map((cat) => (
@@ -1509,7 +1484,7 @@ export function TabTrialsEnrollments({
               }
               className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 studentStatusFilter === 'expiring'
-                  ? 'border-[#b91c1c] bg-red-50 text-[#b91c1c]'
+                  ? 'border-[#C8102E] bg-red-50 text-[#C8102E]'
                   : examsAttentionCount > 0
                     ? 'border-amber-200 bg-amber-50/70 text-amber-800 hover:border-amber-300 hover:bg-amber-50'
                     : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
@@ -1521,7 +1496,7 @@ export function TabTrialsEnrollments({
               <span
                 className={`rounded px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none ${
                   studentStatusFilter === 'expiring'
-                    ? 'bg-[#b91c1c] text-white'
+                    ? 'bg-[#C8102E] text-white'
                     : examsAttentionCount > 0
                       ? 'bg-amber-200/80 text-amber-900'
                       : 'bg-slate-100 text-slate-600'
@@ -1535,7 +1510,7 @@ export function TabTrialsEnrollments({
 
           {/* Barra discreta de ações em lote (sempre visível para a secretaria) */}
           {!readOnly && (
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 bg-[#f8fafc] -mx-4 mt-3 -mb-3 px-4 py-2.5 rounded-b-lg">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 bg-slate-50/80 -mx-4 mt-3 -mb-3 px-4 py-2.5 rounded-b-lg">
               <div className="text-xs text-slate-500 tabular-nums">
                 <strong className="font-semibold text-slate-700">Ações em lote (Docs &amp; Exames):</strong>{' '}
                 {filteredStudentsPendingDocsIds.length > 0
@@ -1628,7 +1603,7 @@ export function TabTrialsEnrollments({
 
         {/* Lista de cards de alunos matriculados */}
         {filteredStudents.length === 0 ? (
-          <div className="rounded-lg border border-[#e2e8f0] bg-white px-6 py-12 text-center text-sm text-slate-500">
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm px-6 py-12 text-center text-sm text-slate-500">
             Nenhum aluno matriculado corresponde aos filtros atuais.
           </div>
         ) : (
@@ -1647,8 +1622,8 @@ export function TabTrialsEnrollments({
                   id={`student-card-${student.id}`}
                   className={`rounded-lg border bg-white transition-colors ${
                     isHighlighted
-                      ? 'border-[#b91c1c] ring-1 ring-[#b91c1c]/20'
-                      : 'border-[#e2e8f0]'
+                      ? 'border-[#C8102E] ring-1 ring-[#C8102E]/20'
+                      : 'border-slate-200'
                   }`}
                 >
                   {/* Cabeçalho do card */}
@@ -1686,7 +1661,7 @@ export function TabTrialsEnrollments({
                                 e.target.value as StudentCategory,
                               )
                             }
-                            className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs font-medium text-slate-700 hover:border-slate-300 focus:border-[#b91c1c] focus:outline-none"
+                            className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs font-medium text-slate-700 hover:border-slate-300 focus:border-[#C8102E] focus:outline-none"
                           >
                             {STUDENT_CATEGORIES.map((cat) => (
                               <option key={cat} value={cat}>
@@ -1726,7 +1701,7 @@ export function TabTrialsEnrollments({
                         <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-100">
                           <div
                             className={`h-full transition-all duration-200 ${
-                              progress.isComplete ? 'bg-emerald-600' : 'bg-[#b91c1c]'
+                              progress.isComplete ? 'bg-emerald-600' : 'bg-[#C8102E]'
                             }`}
                             style={{ width: `${progressPct}%` }}
                           />
@@ -1769,7 +1744,7 @@ export function TabTrialsEnrollments({
                   {/* Os 4 Marcos Obrigatórios */}
                   <div className="grid grid-cols-1 gap-2.5 px-5 py-4 md:grid-cols-2">
                     {/* Marco 1: NexoControl */}
-                    <div className="flex items-center justify-between gap-3 rounded-md border border-slate-200/80 bg-[#f8fafc] px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-3 rounded-md border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5">
                       <label
                         className={`flex items-center gap-2.5 text-sm text-slate-800 ${
                           readOnly ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
@@ -1782,7 +1757,7 @@ export function TabTrialsEnrollments({
                           onChange={() =>
                             onToggleChecklist(student.id, 'nexoRegistered')
                           }
-                          className="h-4 w-4 rounded border-slate-300 accent-[#111827] disabled:cursor-not-allowed"
+                          className="h-4 w-4 rounded border-slate-300 accent-[#0F172A] disabled:cursor-not-allowed"
                         />
                         <span
                           className={
@@ -1800,7 +1775,7 @@ export function TabTrialsEnrollments({
                     </div>
 
                     {/* Marco 2: Boas-vindas enviadas */}
-                    <div className="flex items-center justify-between gap-3 rounded-md border border-slate-200/80 bg-[#f8fafc] px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-3 rounded-md border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5">
                       <label
                         className={`flex items-center gap-2.5 text-sm text-slate-800 ${
                           readOnly ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
@@ -1813,7 +1788,7 @@ export function TabTrialsEnrollments({
                           onChange={() =>
                             onToggleChecklist(student.id, 'welcomeSent')
                           }
-                          className="h-4 w-4 rounded border-slate-300 accent-[#111827] disabled:cursor-not-allowed"
+                          className="h-4 w-4 rounded border-slate-300 accent-[#0F172A] disabled:cursor-not-allowed"
                         />
                         <span
                           className={
@@ -1836,7 +1811,7 @@ export function TabTrialsEnrollments({
                     </div>
 
                     {/* Marco 3: Convite do grupo enviado */}
-                    <div className="flex items-center justify-between gap-3 rounded-md border border-slate-200/80 bg-[#f8fafc] px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-3 rounded-md border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5">
                       <label
                         className={`flex items-center gap-2.5 text-sm text-slate-800 ${
                           readOnly ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
@@ -1849,7 +1824,7 @@ export function TabTrialsEnrollments({
                           onChange={() =>
                             onToggleChecklist(student.id, 'groupInviteSent')
                           }
-                          className="h-4 w-4 rounded border-slate-300 accent-[#111827] disabled:cursor-not-allowed"
+                          className="h-4 w-4 rounded border-slate-300 accent-[#0F172A] disabled:cursor-not-allowed"
                         />
                         <span
                           className={
@@ -1872,7 +1847,7 @@ export function TabTrialsEnrollments({
                     </div>
 
                     {/* Marco 4: Pedido de uniforme registrado */}
-                    <div className="flex items-center justify-between gap-3 rounded-md border border-slate-200/80 bg-[#f8fafc] px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-3 rounded-md border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5">
                       <label
                         className={`flex items-center gap-2.5 text-sm text-slate-800 ${
                           readOnly ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
@@ -1885,7 +1860,7 @@ export function TabTrialsEnrollments({
                           onChange={() =>
                             onToggleChecklist(student.id, 'uniformOrdered')
                           }
-                          className="h-4 w-4 rounded border-slate-300 accent-[#111827] disabled:cursor-not-allowed"
+                          className="h-4 w-4 rounded border-slate-300 accent-[#0F172A] disabled:cursor-not-allowed"
                         />
                         <span
                           className={
@@ -1909,7 +1884,7 @@ export function TabTrialsEnrollments({
                             whatsapp: student.whatsapp,
                           })
                         }
-                        className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-[#b91c1c] hover:text-[#b91c1c] disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-[#C8102E] hover:text-[#C8102E] disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap shrink-0"
                       >
                         <Shirt className="h-3 w-3" />
                         <span>Registrar na Aba 2</span>
@@ -2154,7 +2129,7 @@ export function TabTrialsEnrollments({
                                           e.target.value,
                                         )
                                       }
-                                      className="rounded border border-slate-300 bg-white px-2 py-1 text-[11px] tabular-nums text-slate-800 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:opacity-60"
+                                      className="rounded border border-slate-300 bg-white px-2 py-1 text-[11px] tabular-nums text-slate-800 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E] disabled:cursor-not-allowed disabled:opacity-60"
                                     />
                                     {!readOnly && info.issuedAt && (
                                       <button

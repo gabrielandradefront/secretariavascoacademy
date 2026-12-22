@@ -2,19 +2,20 @@
 
 @layer base {
   :root {
-    --bg-canvas: #f4f6f9;
-    --bg-surface: #ffffff;
-    --border-subtle: #e2e8f0;
-    --header-dark: #111827;
-    --accent-red: #b91c1c;
-    --accent-red-hover: #991b1b;
+    --bg-canvas: #F8FAFC;
+    --bg-surface: #FFFFFF;
+    --border-subtle: #E2E8F0;
+    --header-dark: #0F172A;
+    --accent-red: #C8102E;
+    --accent-red-hover: #A50D25;
   }
 
   html {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     background-color: var(--bg-canvas);
-    color: #0f172a;
+    color: #0F172A;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    scroll-behavior: smooth;
   }
 
   body {
@@ -25,4 +26,19 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }

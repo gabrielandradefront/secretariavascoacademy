@@ -72,7 +72,7 @@ export function SubTransitionRadar({
   const canAct = !readOnly && Boolean(onMoveStudentCategory);
 
   return (
-    <section className="rounded-lg border border-[#e2e8f0] bg-white">
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       {/* Cabeçalho clicável retrátil */}
       <div
         role="button"
@@ -85,13 +85,15 @@ export function SubTransitionRadar({
             setIsOpen((v) => !v);
           }
         }}
-        className="flex cursor-pointer flex-wrap items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-slate-50/70"
+        className="flex cursor-pointer flex-wrap items-center justify-between gap-3 px-6 py-5 transition-colors hover:bg-slate-50"
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <ArrowRightLeft className="h-5 w-5 shrink-0 text-slate-600" />
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600">
+            <ArrowRightLeft className="h-4 w-4" />
+          </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="text-base font-semibold text-[#0F172A]">
                 {sectionTitlePrefix}Radar de Transição de Categoria (Sub) ({refYear} → {refYear + 1})
               </h2>
               <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-700">
@@ -130,9 +132,9 @@ export function SubTransitionRadar({
       </div>
 
       {isOpen && (
-        <div className="border-t border-[#e2e8f0]">
+        <div className="border-t border-slate-200">
           {/* Barra de pesquisa inline */}
-          <div className="border-b border-[#e2e8f0] bg-[#f8fafc] px-5 py-3">
+          <div className="border-b border-slate-200 bg-slate-50/80 px-5 py-3">
             <div className="relative max-w-md">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
@@ -140,7 +142,7 @@ export function SubTransitionRadar({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar por nome do atleta, ano de nascimento ou categoria (ex.: Sub 11)..."
-                className="w-full rounded-md border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c]"
+                className="w-full rounded-md border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E]"
               />
             </div>
           </div>
@@ -177,7 +179,7 @@ export function SubTransitionRadar({
                         <td className="px-3 py-2.5 text-xs font-semibold whitespace-nowrap">
                           <span className="text-slate-600">{t.currentCategory}</span>
                           <span className="mx-1.5 text-slate-400">→</span>
-                          <span className="text-[#b91c1c]">{t.nextCategory}</span>
+                          <span className="text-[#C8102E]">{t.nextCategory}</span>
                         </td>
                         {canAct && (
                           <td className="py-2.5 pl-3 text-right whitespace-nowrap">
@@ -191,7 +193,7 @@ export function SubTransitionRadar({
                                       t.nextCategory as StudentCategory,
                                     )
                                   }
-                                  className="inline-flex items-center gap-1 rounded-md border border-[#b91c1c]/30 bg-red-50 px-2.5 py-1 text-xs font-medium text-[#b91c1c] transition-colors hover:border-[#b91c1c] hover:bg-[#b91c1c] hover:text-white"
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#C8102E]/30 bg-red-50 px-2.5 py-1 text-xs font-medium text-[#C8102E] transition-colors hover:border-[#C8102E] hover:bg-[#C8102E] hover:text-white"
                                 >
                                   <ArrowUpRight className="h-3.5 w-3.5" />
                                   <span>Mover p/ {t.nextCategory}</span>

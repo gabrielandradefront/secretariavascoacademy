@@ -57,12 +57,40 @@ interface HeaderProps {
   };
 }
 
-const TABS: { id: ActiveTab; label: string; executiveLabel?: string }[] = [
-  { id: 'trials', label: 'Experimentais & Matrículas', executiveLabel: 'Experimentais & Alunos' },
+const TABS: {
+  id: ActiveTab;
+  label: string;
+  executiveLabel?: string;
+}[] = [
+  { id: 'trials', label: 'Matrículas & Docs', executiveLabel: 'Matrículas & Docs' },
   { id: 'uniforms', label: 'Uniformes' },
   { id: 'jerseys', label: 'Camisas & Campeonatos' },
-  { id: 'nexo', label: 'NexoControl & Config.', executiveLabel: 'Aniversariantes' },
+  {
+    id: 'nexo',
+    label: 'Aniversariantes & Mensagens',
+    executiveLabel: 'Aniversariantes',
+  },
 ];
+
+function MalteseCrossIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d="M28 28 L21 10 L32 16 L43 10 L36 28 L54 21 L48 32 L54 43 L36 36 L43 54 L32 48 L21 54 L28 36 L10 43 L16 32 L10 21 Z"
+        fill="#C8102E"
+        stroke="#FFFFFF"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 const SUPABASE_SQL_SNIPPET = `CREATE TABLE IF NOT EXISTS public.secretaria_estado (
   id TEXT PRIMARY KEY,
@@ -218,6 +246,7 @@ export function Header({
     if (id === 'trials' && tabCounts.trialsPending > 0) return tabCounts.trialsPending;
     if (id === 'uniforms' && tabCounts.uniformsThursday > 0) return tabCounts.uniformsThursday;
     if (id === 'jerseys' && tabCounts.jerseysBlocked > 0) return tabCounts.jerseysBlocked;
+    if (id === 'nexo' && tabCounts.birthdaysCount > 0) return tabCounts.birthdaysCount;
     return null;
   };
 
@@ -229,96 +258,36 @@ export function Header({
     : null;
 
   return (
-    <div className="md:sticky md:top-0 z-30">
-      {/* Filete institucional vermelho no topo */}
-      <div className="h-1 w-full bg-[#b91c1c]" />
+    <div className="sticky top-0 z-30">
+      {/* Filete institucional Cruz de Malta no topo */}
+      <div className="h-[3px] w-full bg-[#C8102E]" />
 
-      {/* Cabeçalho principal escuro #111827 */}
-      <header className="border-b border-slate-800 bg-[#111827] text-white">
-        {/* Linha 1: Barra superior limpa (Marca + Status Nuvem + Engrenagem de Configurações) */}
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-          {/* Marca */}
-          <div className="flex items-center gap-3 shrink-0">
-            <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[#b91c1c] text-xs font-bold tracking-tight text-white"
-              aria-hidden="true"
-            >
-              VB
-            </span>
-            <span className="text-base font-semibold tracking-tight text-white whitespace-nowrap">
-              Vasco Academy Bangu
-            </span>
-          </div>
-
-          {/* Pílula da nuvem + Botão único de Configurações */}
-          <div className="flex items-center gap-2.5">
-            <div
-              role="status"
-              aria-live="polite"
-              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium whitespace-nowrap shrink-0 ${
-                syncStatus === 'synced'
-                  ? 'border-emerald-500/30 bg-emerald-950/50 text-emerald-200'
-                  : syncStatus === 'syncing'
-                    ? 'border-amber-500/30 bg-amber-950/50 text-amber-200'
-                    : 'border-red-500/30 bg-red-950/40 text-red-200'
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className={`h-2 w-2 rounded-full shrink-0 ${
-                  syncStatus === 'synced'
-                    ? 'bg-emerald-400'
-                    : syncStatus === 'syncing'
-                      ? 'bg-amber-400 animate-pulse'
-                      : 'bg-red-400'
-                }`}
-              />
-              {syncStatus === 'synced' && (
-                <span>
-                  Nuvem Sincronizada
-                  {formattedSyncTime ? (
-                    <span className="hidden sm:inline ml-1 text-emerald-300/80 tabular-nums">
-                      · {formattedSyncTime}
-                    </span>
-                  ) : null}
-                </span>
-              )}
-              {syncStatus === 'syncing' && <span>Sincronizando...</span>}
-              {syncStatus === 'offline' && <span>Modo Offline</span>}
+      {/* Navbar fixa/sticky estilo SaaS */}
+      <header className="border-b border-slate-800/90 bg-[#0F172A]/98 text-white backdrop-blur-sm">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-8">
+          {/* Esquerda: Cruz de Malta SVG + Título e Subtítulo */}
+          <button
+            type="button"
+            onClick={() => onTabChange('trials')}
+            className="flex items-center gap-3 text-left shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/5 ring-1 ring-white/10">
+              <MalteseCrossIcon className="h-6 w-6" />
             </div>
+            <div className="leading-tight">
+              <span className="block text-sm font-bold tracking-tight text-white whitespace-nowrap sm:text-[15px]">
+                Vasco Academy
+              </span>
+              <span className="block text-[11px] font-medium text-slate-400 whitespace-nowrap">
+                Bangu · Secretaria
+              </span>
+            </div>
+          </button>
 
-            <button
-              type="button"
-              onClick={handleOpenSettingsModal}
-              aria-expanded={settingsModalOpen}
-              aria-haspopup="dialog"
-              aria-label="Configurações"
-              title="Configurações"
-              className={`relative inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                settingsModalOpen
-                  ? 'border-slate-500 bg-slate-800 text-white'
-                  : readOnly
-                    ? 'border-amber-400/60 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30'
-                    : 'border-slate-700 bg-slate-800/70 text-slate-200 hover:border-slate-500 hover:text-white'
-              }`}
-            >
-              <Settings className="h-4 w-4 shrink-0" />
-              <span className="hidden sm:inline">Configurações</span>
-              {readOnly && (
-                <Lock
-                  className="h-3 w-3 text-amber-300"
-                  aria-label="Modo Coordenação ativo"
-                />
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Linha 2: 4 Abas principais */}
-        <div className="border-t border-slate-800/80 bg-[#0f172a]">
+          {/* Centro: Segmented Control / Pill Tabs (Desktop) */}
           <nav
             aria-label="Navegação principal"
-            className="mx-auto flex max-w-[1440px] items-center gap-1 overflow-x-auto px-4 py-1.5 sm:px-6 lg:px-8"
+            className="hidden xl:flex items-center gap-1 rounded-xl border border-white/10 bg-slate-900/90 p-1"
           >
             {TABS.map((tab) => {
               const active = activeTab === tab.id;
@@ -328,9 +297,9 @@ export function Header({
                   key={tab.id}
                   type="button"
                   onClick={() => onTabChange(tab.id)}
-                  className={`relative flex items-center gap-2 rounded-md px-3.5 py-2 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+                  className={`relative flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-[13px] font-medium transition-all duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
                     active
-                      ? 'bg-white/10 text-white'
+                      ? 'bg-white text-[#0F172A] shadow-sm'
                       : 'text-slate-300 hover:bg-white/5 hover:text-white'
                   }`}
                 >
@@ -339,15 +308,114 @@ export function Header({
                   </span>
                   {count !== null && (
                     <span
-                      className={`text-xs tabular-nums ${
-                        active ? 'text-red-300 font-semibold' : 'text-slate-400'
+                      className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums ${
+                        active
+                          ? 'bg-[#C8102E]/10 text-[#C8102E]'
+                          : 'bg-white/10 text-slate-300'
                       }`}
                     >
                       {count}
                     </span>
                   )}
-                  {active && (
-                    <span className="absolute right-3 bottom-0 left-3 h-0.5 rounded-full bg-[#b91c1c]" />
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Direita: Status Supabase + Modo Coordenação + Configurações */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div
+              role="status"
+              aria-live="polite"
+              title={
+                syncStatus === 'synced' && formattedSyncTime
+                  ? `Última sincronização às ${formattedSyncTime}`
+                  : syncError || undefined
+              }
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium whitespace-nowrap shrink-0 ${
+                syncStatus === 'synced'
+                  ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'
+                  : syncStatus === 'syncing'
+                    ? 'border-amber-500/25 bg-amber-500/10 text-amber-300'
+                    : 'border-red-500/25 bg-red-500/10 text-red-300'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                  syncStatus === 'synced'
+                    ? 'bg-emerald-400'
+                    : syncStatus === 'syncing'
+                      ? 'bg-amber-400 animate-pulse'
+                      : 'bg-red-400'
+                }`}
+              />
+              <span className="hidden sm:inline">
+                {syncStatus === 'synced' && 'Sincronizado'}
+                {syncStatus === 'syncing' && 'Sincronizando...'}
+                {syncStatus === 'offline' && 'Offline'}
+              </span>
+            </div>
+
+            {readOnly && (
+              <span className="hidden md:inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 whitespace-nowrap shrink-0">
+                <Lock className="h-3 w-3" />
+                <span>Modo Coordenação</span>
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={handleOpenSettingsModal}
+              aria-expanded={settingsModalOpen}
+              aria-haspopup="dialog"
+              aria-label="Configurações"
+              title="Configurações"
+              className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                settingsModalOpen
+                  ? 'border-slate-500 bg-slate-800 text-white'
+                  : 'border-white/15 bg-white/5 text-slate-200 hover:border-white/25 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <Settings className="h-4 w-4 shrink-0" />
+              <span className="hidden sm:inline">Configurações</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Navegação horizontal com rolagem suave (Tablet e Celular) */}
+        <div className="border-t border-white/10 bg-[#0F172A] xl:hidden">
+          <nav
+            aria-label="Navegação principal móvel"
+            className="no-scrollbar mx-auto flex max-w-[1440px] items-center gap-1.5 overflow-x-auto px-4 py-2 sm:px-6"
+          >
+            {TABS.map((tab) => {
+              const active = activeTab === tab.id;
+              const count = getTabCount(tab.id);
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => onTabChange(tab.id)}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all duration-150 whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'bg-white text-[#0F172A] shadow-sm'
+                      : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <span>
+                    {readOnly && tab.executiveLabel ? tab.executiveLabel : tab.label}
+                  </span>
+                  {count !== null && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums ${
+                        active
+                          ? 'bg-[#C8102E]/10 text-[#C8102E]'
+                          : 'bg-white/10 text-slate-300'
+                      }`}
+                    >
+                      {count}
+                    </span>
                   )}
                 </button>
               );
@@ -375,7 +443,7 @@ export function Header({
 
           <div className="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-900 shadow-2xl">
             {/* Cabeçalho do Modal */}
-            <div className="flex items-center justify-between border-b border-slate-200 bg-[#111827] px-5 py-4 text-white">
+            <div className="flex items-center justify-between border-b border-slate-200 bg-[#0F172A] px-5 py-4 text-white">
               <div className="flex items-center gap-2.5">
                 <Settings className="h-4 w-4 text-red-400" />
                 <div>
@@ -419,7 +487,7 @@ export function Header({
                     className={`flex items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-left text-xs transition-colors sm:col-span-2 ${
                       readOnly
                         ? 'border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100'
-                        : 'border-slate-200 bg-[#f8fafc] text-slate-800 hover:bg-slate-100'
+                        : 'border-slate-200 bg-slate-50/80 text-slate-800 hover:bg-slate-100'
                     }`}
                   >
                     <span className="flex items-center gap-2 font-medium">
@@ -494,7 +562,7 @@ export function Header({
                                 setConfirmClearDemo(false);
                                 setSettingsModalOpen(false);
                               }}
-                              className="rounded bg-[#b91c1c] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#991b1b]"
+                              className="rounded bg-[#C8102E] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#A50D25]"
                             >
                               Confirmar
                             </button>
@@ -531,8 +599,8 @@ export function Header({
 
               {/* Seção 2: Conexão Nuvem / Supabase (oculta no Modo Coordenação) */}
               {!readOnly && (
-              <section className="rounded-lg border border-[#e2e8f0] bg-white">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] px-4 py-3.5">
+              <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3.5">
                   <div className="flex items-start gap-2.5">
                     <Cloud className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" />
                     <div>
@@ -599,7 +667,7 @@ export function Header({
                         value={supabaseUrlInput}
                         onChange={(e) => setSupabaseUrlInput(e.target.value)}
                         placeholder="https://seu-projeto.supabase.co"
-                        className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:bg-slate-100"
+                        className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E] disabled:cursor-not-allowed disabled:bg-slate-100"
                       />
                     </div>
 
@@ -618,7 +686,7 @@ export function Header({
                           value={supabaseKeyInput}
                           onChange={(e) => setSupabaseKeyInput(e.target.value)}
                           placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
-                          className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:outline-none focus:ring-1 focus:ring-[#b91c1c] disabled:cursor-not-allowed disabled:bg-slate-100"
+                          className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-1 focus:ring-[#C8102E] disabled:cursor-not-allowed disabled:bg-slate-100"
                         />
                         <button
                           type="button"
@@ -641,7 +709,7 @@ export function Header({
                       <button
                         type="submit"
                         disabled={readOnly}
-                        className="inline-flex items-center gap-1.5 rounded-md bg-[#111827] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
                       >
                         <Save className="h-3.5 w-3.5" />
                         <span>Salvar e Conectar</span>
@@ -684,7 +752,7 @@ export function Header({
                   </div>
 
                   {showSqlHelp && (
-                    <div className="rounded-md border border-slate-200 bg-[#f8fafc] p-3 space-y-2">
+                    <div className="rounded-md border border-slate-200 bg-slate-50/80 p-3 space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-medium text-slate-700">
                           Execute uma única vez no SQL Editor do seu projeto Supabase:
