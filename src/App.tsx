@@ -9,6 +9,7 @@ import {
   CustomMessageTemplate,
   DEFAULT_TEMPLATES,
   DOCUMENT_ITEMS,
+  DeskNotePriority,
   DocumentKey,
   DocumentValidityMap,
   EnrollmentChecklistKey,
@@ -1437,17 +1438,29 @@ export default function App() {
     }));
   };
 
-  // --- Handlers Recados do Balcão ---
-  const handleAddNote = (text: string) => {
+  // --- Handlers Notas Rápidas / Recados do Balcão ---
+  const handleAddNote = (input: {
+    title: string;
+    details?: string;
+    priority: DeskNotePriority;
+  }) => {
     if (guardReadOnly()) return;
+    const now = new Date().toISOString();
+    const title = input.title.trim();
+    if (!title) return;
+    const details = input.details?.trim() || undefined;
     setData((prev) => ({
       ...prev,
       deskNotes: [
         {
           id: generateId('note'),
-          text,
+          title,
+          ...(details ? { details } : {}),
+          priority: input.priority,
+          text: title,
           done: false,
-          createdAt: new Date().toISOString(),
+          createdAt: now,
+          updatedAt: now,
           isDemo: false,
         },
         ...prev.deskNotes,
@@ -1455,12 +1468,43 @@ export default function App() {
     }));
   };
 
+  const handleUpdateNote = (
+    id: string,
+    input: { title: string; details?: string; priority: DeskNotePriority },
+  ) => {
+    if (guardReadOnly()) return;
+    const now = new Date().toISOString();
+    const title = input.title.trim();
+    if (!title) return;
+    const details = input.details?.trim() || undefined;
+    setData((prev) => ({
+      ...prev,
+      deskNotes: prev.deskNotes.map((n) => {
+        if (n.id !== id) return n;
+        const next = {
+          ...n,
+          title,
+          priority: input.priority,
+          text: title,
+          updatedAt: now,
+        };
+        if (details) {
+          next.details = details;
+        } else {
+          delete next.details;
+        }
+        return next;
+      }),
+    }));
+  };
+
   const handleToggleNote = (id: string) => {
     if (guardReadOnly()) return;
+    const now = new Date().toISOString();
     setData((prev) => ({
       ...prev,
       deskNotes: prev.deskNotes.map((n) =>
-        n.id === id ? { ...n, done: !n.done } : n,
+        n.id === id ? { ...n, done: !n.done, updatedAt: now } : n,
       ),
     }));
   };
@@ -1635,6 +1679,7 @@ export default function App() {
           notes={data.deskNotes}
           readOnly={readOnly}
           onAddNote={handleAddNote}
+          onUpdateNote={handleUpdateNote}
           onToggleNote={handleToggleNote}
           onDeleteNote={handleDeleteNote}
           onClearDone={handleClearDoneNotes}

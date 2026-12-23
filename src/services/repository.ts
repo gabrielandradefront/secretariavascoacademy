@@ -8,6 +8,7 @@ import {
   DEFAULT_GROUP_LINKS,
   DEFAULT_TEMPLATES,
   DeskNote,
+  DeskNotePriority,
   DocumentChecklist,
   DocumentKey,
   DocumentValidityMap,
@@ -368,18 +369,39 @@ function normalizeUniformOrder(raw: unknown): UniformOrder | null {
   };
 }
 
+const VALID_NOTE_PRIORITIES: readonly DeskNotePriority[] = ['alta', 'media', 'baixa'];
+
 function normalizeDeskNote(raw: unknown): DeskNote | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const note = raw as Partial<DeskNote>;
   if (typeof note.id !== 'string' || !note.id.trim()) return null;
-  if (typeof note.text !== 'string' || !note.text.trim()) return null;
+
+  const rawTitle = typeof note.title === 'string' ? note.title.trim() : '';
+  const rawLegacyText = typeof note.text === 'string' ? note.text.trim() : '';
+  const title = rawTitle || rawLegacyText;
+  if (!title) return null;
+
+  const details =
+    typeof note.details === 'string' && note.details.trim()
+      ? note.details.trim()
+      : undefined;
+
+  const priority: DeskNotePriority =
+    typeof note.priority === 'string' &&
+    VALID_NOTE_PRIORITIES.includes(note.priority as DeskNotePriority)
+      ? (note.priority as DeskNotePriority)
+      : 'media';
 
   return {
     id: note.id.trim(),
-    text: note.text,
+    title,
+    ...(details ? { details } : {}),
+    priority,
+    text: title,
     done: Boolean(note.done),
     createdAt:
       typeof note.createdAt === 'string' ? note.createdAt : new Date().toISOString(),
+    ...(typeof note.updatedAt === 'string' ? { updatedAt: note.updatedAt } : {}),
     ...(typeof note.isDemo === 'boolean' ? { isDemo: note.isDemo } : {}),
   };
 }

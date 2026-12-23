@@ -251,14 +251,20 @@ export function createSeedData(): AcademyData {
     deskNotes: [
       {
         id: 'note_demo_1',
-        text: 'Confirmar com a mãe do João Vitor entrega do eletrocardiograma até sexta-feira.',
+        title: 'Confirmar ECG do João Vitor',
+        details: 'Falar com a mãe até sexta-feira para validar a entrega do eletrocardiograma e liberar o atleta para o campeonato.',
+        priority: 'alta',
+        text: 'Confirmar ECG do João Vitor',
         done: false,
         createdAt: isoNow,
         isDemo: true,
       },
       {
         id: 'note_demo_2',
-        text: 'Fechar lote de uniformes da quinta-feira antes das 16h para enviar ao fornecedor.',
+        title: 'Fechar lote de uniformes de quinta',
+        details: 'Enviar lista consolidada para o fornecedor antes das 16h.',
+        priority: 'media',
+        text: 'Fechar lote de uniformes de quinta',
         done: false,
         createdAt: isoNow,
         isDemo: true,

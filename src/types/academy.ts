@@ -227,11 +227,17 @@ export interface UniformOrder {
   isDemo?: boolean;
 }
 
+export type DeskNotePriority = 'alta' | 'media' | 'baixa';
+
 export interface DeskNote {
   id: string;
-  text: string;
+  title: string;
+  details?: string;
+  priority: DeskNotePriority;
+  text?: string;
   done: boolean;
   createdAt: string;
+  updatedAt?: string;
   isDemo?: boolean;
 }
 
